@@ -39,7 +39,7 @@ catalogRoutes.get("/api/exercises/summary", async (c) => {
     };
   });
 
-  return c.json({ data: list });
+  return c.json(list);
 });
 
 catalogRoutes.get("/api/exercises", async (c) => {
@@ -140,7 +140,7 @@ async function getTemplatesHandler(c: any) {
     ...t,
     totalDays: (t.days || []).length,
   }));
-  return c.json({ data: templates });
+  return c.json(templates);
 }
 
 catalogRoutes.get("/workoutplans/templates", getTemplatesHandler);
@@ -264,31 +264,92 @@ catalogRoutes.post("/api/users", async (c) => {
 });
 
 // ==================== ADMIN: DASHBOARD ====================
+function resolveDashboardPeriod(c: any) {
+  const range = (c.req.query("range") || "THIS_MONTH").toUpperCase();
+  const now = new Date();
+  const endDate = c.req.query("endDate") || now.toISOString().slice(0, 10);
+  let startDate = c.req.query("startDate") || "";
+  let groupBy: "DAY" | "MONTH" = "MONTH";
+
+  if (!startDate) {
+    if (range === "ALL") {
+      startDate = "2020-01-01";
+      groupBy = "MONTH";
+    } else if (range === "LAST_7_DAYS" || range === "THIS_WEEK") {
+      const d = new Date(now);
+      d.setDate(d.getDate() - 6);
+      startDate = d.toISOString().slice(0, 10);
+      groupBy = "DAY";
+    } else if (range === "LAST_30_DAYS") {
+      const d = new Date(now);
+      d.setDate(d.getDate() - 29);
+      startDate = d.toISOString().slice(0, 10);
+      groupBy = "DAY";
+    } else if (range === "THIS_YEAR") {
+      startDate = `${now.getFullYear()}-01-01`;
+      groupBy = "MONTH";
+    } else {
+      // THIS_MONTH
+      startDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+      groupBy = "DAY";
+    }
+  } else {
+    const diffDays = (new Date(endDate).getTime() - new Date(startDate).getTime()) / (1000 * 60 * 60 * 24);
+    groupBy = diffDays <= 45 ? "DAY" : "MONTH";
+  }
+
+  return { range, startDate, endDate, groupBy };
+}
+
 catalogRoutes.get("/api/dashboard/summary", async (c) => {
+  const period = resolveDashboardPeriod(c);
   const sb = getSupabaseAdmin();
-  const [usersRes, exRes, plansRes, sessionsRes] = await Promise.all([
+  const startIso = `${period.startDate}T00:00:00.000Z`;
+  const endIso = `${period.endDate}T23:59:59.999Z`;
+
+  let templatesQuery = sb.from("WorkoutPlans").select("planId", { count: "exact", head: true }).eq("isTemplate", true);
+  let newUsersQuery = sb.from("Accounts").select("accountId", { count: "exact", head: true }).eq("role", "GYM_USER");
+  let sessionsQuery = sb.from("WorkoutSessions").select("workoutSessionId", { count: "exact", head: true });
+
+  if (period.range !== "ALL") {
+    templatesQuery = templatesQuery.gte("createdAt", startIso).lte("createdAt", endIso);
+    newUsersQuery = newUsersQuery.gte("createdAt", startIso).lte("createdAt", endIso);
+    sessionsQuery = sessionsQuery.gte("startTime", startIso).lte("startTime", endIso);
+  }
+
+  const [usersRes, exRes, plansRes, newUsersRes, sessionsRes] = await Promise.all([
     sb.from("GymUsers").select("profileId", { count: "exact", head: true }),
     sb.from("Exercises").select("exerciseId", { count: "exact", head: true }),
-    sb.from("WorkoutPlans").select("planId", { count: "exact", head: true }).eq("isTemplate", true),
-    sb.from("WorkoutSessions").select("workoutSessionId", { count: "exact", head: true }).eq("status", "COMPLETED"),
+    templatesQuery,
+    newUsersQuery,
+    sessionsQuery,
   ]);
+
   return c.json({
-    totalUsers: usersRes.count || 0,
-    totalExercises: exRes.count || 0,
-    totalTemplates: plansRes.count || 0,
-    totalCompletedSessions: sessionsRes.count || 0,
+    period,
+    data: {
+      totalUsers: usersRes.count || 0,
+      totalExercises: exRes.count || 0,
+      totalWorkoutTemplates: plansRes.count || 0,
+      newUsersThisMonth: newUsersRes.count || 0,
+      workoutSessionsThisMonth: sessionsRes.count || 0,
+    },
   });
 });
 
 catalogRoutes.get("/api/dashboard/recent-users", async (c) => {
+  const period = resolveDashboardPeriod(c);
+  const limit = Number(c.req.query("limit") || 5);
   const sb = getSupabaseAdmin();
   const { data } = await sb
     .from("GymUsers")
     .select("profileId, fullName, level, status, account:Accounts(email, createdAt)")
     .order("profileId", { ascending: false })
-    .limit(5);
-  return c.json(
-    (data || []).map((u: any) => ({
+    .limit(limit);
+
+  return c.json({
+    period,
+    data: (data || []).map((u: any) => ({
       profileId: u.profileId,
       fullName: u.fullName,
       level: u.level,
@@ -296,19 +357,23 @@ catalogRoutes.get("/api/dashboard/recent-users", async (c) => {
       email: u.account?.email,
       createdAt: u.account?.createdAt,
     })),
-  );
+  });
 });
 
 catalogRoutes.get("/api/dashboard/recent-workout-templates", async (c) => {
+  const period = resolveDashboardPeriod(c);
+  const limit = Number(c.req.query("limit") || 5);
   const sb = getSupabaseAdmin();
   const { data } = await sb
     .from("WorkoutPlans")
     .select("planId, title, level, goal, createdAt, days:WorkoutDays(dayId)")
     .eq("isTemplate", true)
     .order("createdAt", { ascending: false })
-    .limit(5);
-  return c.json(
-    (data || []).map((p: any) => ({
+    .limit(limit);
+
+  return c.json({
+    period,
+    data: (data || []).map((p: any) => ({
       planId: p.planId,
       title: p.title,
       level: p.level,
@@ -316,19 +381,64 @@ catalogRoutes.get("/api/dashboard/recent-workout-templates", async (c) => {
       createdAt: p.createdAt,
       totalDays: (p.days || []).length,
     })),
-  );
+  });
 });
 
 catalogRoutes.get("/api/dashboard/user-growth", async (c) => {
-  return c.json([]);
+  const period = resolveDashboardPeriod(c);
+  const sb = getSupabaseAdmin();
+  let query = sb.from("Accounts").select("createdAt").eq("role", "GYM_USER");
+  if (period.range !== "ALL") {
+    query = query.gte("createdAt", `${period.startDate}T00:00:00.000Z`).lte("createdAt", `${period.endDate}T23:59:59.999Z`);
+  }
+  const { data } = await query;
+
+  const buckets = new Map<string, number>();
+  for (const row of data || []) {
+    if (!row.createdAt) continue;
+    const key = period.groupBy === "DAY" ? String(row.createdAt).slice(0, 10) : String(row.createdAt).slice(0, 7);
+    buckets.set(key, (buckets.get(key) || 0) + 1);
+  }
+  const result = Array.from(buckets.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([monthKey, totalUsers]) => ({ monthKey, label: monthKey, totalUsers }));
+
+  return c.json({ period, data: result });
 });
 
 catalogRoutes.get("/api/dashboard/workout-activity", async (c) => {
-  return c.json([]);
+  const period = resolveDashboardPeriod(c);
+  const sb = getSupabaseAdmin();
+  let query = sb.from("WorkoutSessions").select("startTime");
+  if (period.range !== "ALL") {
+    query = query.gte("startTime", `${period.startDate}T00:00:00.000Z`).lte("startTime", `${period.endDate}T23:59:59.999Z`);
+  }
+  const { data } = await query;
+
+  const buckets = new Map<string, number>();
+  for (const row of data || []) {
+    if (!row.startTime) continue;
+    const key = period.groupBy === "DAY" ? String(row.startTime).slice(0, 10) : String(row.startTime).slice(0, 7);
+    buckets.set(key, (buckets.get(key) || 0) + 1);
+  }
+  const result = Array.from(buckets.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([monthKey, totalSessions]) => ({ monthKey, label: monthKey, totalSessions }));
+
+  return c.json({ period, data: result });
 });
 
 catalogRoutes.get("/api/dashboard/exercise-statistics", async (c) => {
   const sb = getSupabaseAdmin();
-  const { data } = await sb.from("Exercises").select("exerciseId, name, difficulty").limit(10);
-  return c.json(data || []);
+  const { data } = await sb.from("Exercises").select("difficulty");
+  const counts = new Map<string, number>([["EASY", 0], ["MEDIUM", 0], ["HARD", 0]]);
+  for (const row of data || []) {
+    const diff = String(row.difficulty || "MEDIUM").toUpperCase();
+    counts.set(diff, (counts.get(diff) || 0) + 1);
+  }
+  const result = Array.from(counts.entries()).map(([difficulty, totalExercises]) => ({
+    difficulty,
+    totalExercises,
+  }));
+  return c.json({ data: result });
 });
