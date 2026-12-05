@@ -54,22 +54,31 @@ export default function NutritionHistoryScreen() {
   };
 
   const handleDeleteMeal = (mealLogId: number) => {
+    const doDelete = async () => {
+      const session = getAuthSession();
+      const profileId = session?.profileId || 1;
+      try {
+        await nutritionApi.deleteMeal(mealLogId, profileId);
+        loadData();
+      } catch (err: any) {
+        if (typeof window !== "undefined" && typeof window.alert === "function") {
+          window.alert(err.message || "Không thể xóa bữa ăn.");
+        } else {
+          Alert.alert("Lỗi", err.message || "Không thể xóa bữa ăn.");
+        }
+      }
+    };
+
+    if (typeof window !== "undefined" && typeof window.confirm === "function") {
+      if (window.confirm("Bạn có chắc chắn muốn xóa bữa ăn này khỏi nhật ký?")) {
+        void doDelete();
+      }
+      return;
+    }
+
     Alert.alert("Xóa bữa ăn", "Bạn có chắc chắn muốn xóa bữa ăn này khỏi nhật ký?", [
       { text: "Hủy", style: "cancel" },
-      {
-        text: "Xóa",
-        style: "destructive",
-        onPress: async () => {
-          const session = getAuthSession();
-          const profileId = session?.profileId || 1;
-          try {
-            await nutritionApi.deleteMeal(mealLogId, profileId);
-            loadData();
-          } catch (err: any) {
-            Alert.alert("Lỗi", err.message || "Không thể xóa bữa ăn.");
-          }
-        },
-      },
+      { text: "Xóa", style: "destructive", onPress: doDelete },
     ]);
   };
 

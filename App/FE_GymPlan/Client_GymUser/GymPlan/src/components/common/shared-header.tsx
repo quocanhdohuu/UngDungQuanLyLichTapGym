@@ -1,6 +1,6 @@
 import { initials, useAuthSession } from "@/auth-session";
 import { SymbolView } from "expo-symbols";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 const colors = {
   muted: "#B8C0B7",
@@ -47,15 +47,31 @@ export function SharedHeader({
       </View>
       <View style={styles.headerActions}>
         <View style={styles.notification}>
-          <SymbolView
-            name={{
-              ios: "bell",
-              android: "notifications",
-              web: "notifications",
-            }}
-            tintColor={colors.muted}
-            size={21}
-          />
+          {Platform.OS === "web" ? (
+            <svg
+              width={21}
+              height={21}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={colors.muted}
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+          ) : (
+            <SymbolView
+              name={{
+                ios: "bell",
+                android: "notifications",
+                web: "notifications",
+              }}
+              tintColor={colors.muted}
+              size={21}
+            />
+          )}
           {showNotificationDot && <View style={styles.notificationDot} />}
         </View>
         <Pressable
@@ -119,16 +135,16 @@ const styles = StyleSheet.create({
     right: 0,
   },
   avatar: {
-    width: 35,
-    height: 35,
-    borderRadius: 18,
-    backgroundColor: "#38443E",
+    width: 37,
+    height: 37,
+    borderRadius: 19,
+    backgroundColor: "#29332D",
     alignItems: "center",
     justifyContent: "center",
   },
   avatarText: {
     color: colors.text,
-    fontSize: 9,
-    fontWeight: "900",
+    fontSize: 12,
+    fontWeight: "800",
   },
 });

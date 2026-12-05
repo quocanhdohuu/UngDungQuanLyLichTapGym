@@ -74,6 +74,7 @@ export default function NutritionReviewScreen() {
   const [mealType, setMealType] = useState<typeof MEAL_TYPES[number]["id"]>(defaultMealType);
   const [note, setNote] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [hasSaved, setHasSaved] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
 
   // Danh sách các nguyên liệu có thể chỉnh sửa số gram
@@ -183,8 +184,13 @@ export default function NutritionReviewScreen() {
 
   // Chốt và lưu bữa ăn
   const handleSaveMeal = async () => {
+    if (isSaving || hasSaved) return;
     if (!items.length) {
-      Alert.alert("Chưa có món ăn", "Bữa ăn cần ít nhất 1 nguyên liệu để lưu.");
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        window.alert("Bữa ăn cần ít nhất 1 nguyên liệu để lưu.");
+      } else {
+        Alert.alert("Chưa có món ăn", "Bữa ăn cần ít nhất 1 nguyên liệu để lưu.");
+      }
       return;
     }
 
@@ -207,12 +213,10 @@ export default function NutritionReviewScreen() {
       };
 
       await nutritionApi.logMeal(payload, rawImageUri || undefined);
+      setHasSaved(true);
       setIsSaving(false);
 
       if (Platform.OS === "web") {
-        if (typeof window !== "undefined") {
-          window.alert(`🎉 Lưu bữa ăn thành công!\nĐã nạp ${liveTotals.totalKcal} kcal vào nhật ký hôm nay.`);
-        }
         router.replace("/nutrition/history" as any);
         return;
       }
@@ -408,15 +412,15 @@ export default function NutritionReviewScreen() {
       {/* Nút Chốt & Lưu cố định phía dưới màn hình */}
       <View style={styles.bottomBar}>
         <TouchableOpacity
-          style={[styles.saveButton, isSaving && styles.buttonDisabled]}
+          style={[styles.saveButton, (isSaving || hasSaved) && styles.buttonDisabled]}
           onPress={handleSaveMeal}
-          disabled={isSaving}
+          disabled={isSaving || hasSaved}
         >
           {isSaving ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <Text style={styles.saveButtonText}>
-              ✓ Chốt & Lưu bữa ăn ({liveTotals.totalKcal} kcal)
+              {hasSaved ? "✓ Đã lưu vào nhật ký" : `✓ Chốt & Lưu bữa ăn (${liveTotals.totalKcal} kcal)`}
             </Text>
           )}
         </TouchableOpacity>
@@ -641,7 +645,7 @@ const styles = StyleSheet.create({
   stepBtn: {
     backgroundColor: "#262626",
     paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     borderRadius: 6,
   },
   stepBtnText: {
@@ -654,14 +658,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "#202020",
     borderRadius: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     height: 34,
   },
   gramInput: {
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "700",
-    minWidth: 42,
+    width: 48,
     textAlign: "center",
     padding: 0,
   },

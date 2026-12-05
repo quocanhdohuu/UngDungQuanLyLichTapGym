@@ -300,16 +300,26 @@ nutritionRoutes.get("/daily-summary", async (c) => {
 
   if (error) return c.json({ message: error.message }, 500);
 
-  const list = meals || [];
+  const list = (meals || []).map((m: any) => ({
+    ...m,
+    items: (m.items || []).map((it: any) => ({
+      ...it,
+      code: it.ingredient?.code || it.code || null,
+      nameVi: it.ingredient?.nameVi || it.nameVi || "Nguyên liệu",
+      nameEn: it.ingredient?.nameEn || it.nameEn || null,
+      category: it.ingredient?.category || it.category || "OTHER",
+    })),
+  }));
   const summary = list.reduce(
     (acc, m) => ({
       totalKcal: Number((acc.totalKcal + Number(m.totalKcal || 0)).toFixed(1)),
       totalProtein: Number((acc.totalProtein + Number(m.totalProtein || 0)).toFixed(1)),
       totalCarb: Number((acc.totalCarb + Number(m.totalCarb || 0)).toFixed(1)),
       totalFat: Number((acc.totalFat + Number(m.totalFat || 0)).toFixed(1)),
+      totalMeals: acc.totalMeals + 1,
       mealCount: acc.mealCount + 1,
     }),
-    { totalKcal: 0, totalProtein: 0, totalCarb: 0, totalFat: 0, mealCount: 0 },
+    { totalKcal: 0, totalProtein: 0, totalCarb: 0, totalFat: 0, totalMeals: 0, mealCount: 0 },
   );
 
   return c.json({

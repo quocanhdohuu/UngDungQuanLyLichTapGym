@@ -1,5 +1,5 @@
-const CACHE_NAME = "gymplan-pwa-v1";
-const STATIC_ASSETS = ["/", "/manifest.json", "/icon-192.png", "/icon-512.png"];
+const CACHE_NAME = "gymplan-pwa-v2";
+const STATIC_ASSETS = ["/", "/manifest.json?v=2", "/icon-192.png?v=2", "/icon-512.png?v=2"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

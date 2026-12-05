@@ -16,6 +16,36 @@ export default function TabLayout() {
   useEffect(() => {
     void restoreAuthSession().finally(() => setReady(true));
     if (Platform.OS === "web" && typeof document !== "undefined") {
+      // Khóa thu phóng (pinch-zoom & auto-zoom trên iOS Safari PWA)
+      let vp = document.head.querySelector('meta[name="viewport"]');
+      if (!vp) {
+        vp = document.createElement("meta");
+        vp.setAttribute("name", "viewport");
+        document.head.appendChild(vp);
+      }
+      vp.setAttribute(
+        "content",
+        "width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover",
+      );
+
+      if (!document.head.querySelector("#pwa-no-zoom")) {
+        const style = document.createElement("style");
+        style.id = "pwa-no-zoom";
+        style.textContent = `
+          html, body {
+            touch-action: manipulation;
+            overscroll-behavior: none;
+            -webkit-text-size-adjust: 100%;
+          }
+          input, textarea, select {
+            font-size: 16px !important;
+          }
+        `;
+        document.head.appendChild(style);
+      }
+
+      document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+
       const addHead = (tag: string, attrs: Record<string, string>) => {
         const key = attrs.rel || attrs.name;
         if (key && document.head.querySelector(`${tag}[rel="${key}"], ${tag}[name="${key}"]`)) return;
@@ -23,9 +53,9 @@ export default function TabLayout() {
         Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
         document.head.appendChild(el);
       };
-      addHead("link", { rel: "manifest", href: "/manifest.json" });
-      addHead("link", { rel: "apple-touch-icon", href: "/icon-192.png" });
-      addHead("meta", { name: "theme-color", content: "#FF5A1F" });
+      addHead("link", { rel: "manifest", href: "/manifest.json?v=2" });
+      addHead("link", { rel: "apple-touch-icon", href: "/icon-192.png?v=2" });
+      addHead("meta", { name: "theme-color", content: "#0D1112" });
       addHead("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
       addHead("meta", { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" });
       addHead("meta", { name: "apple-mobile-web-app-title", content: "GymPlan" });
