@@ -8,8 +8,10 @@ import AdminPagination from "../../components/admin/AdminPagination";
 import { useEffect, useMemo, useState } from "react";
 
 const PAGE_SIZE = 5;
-const API_BASE_URL = "http://localhost:3000";
-const EXERCISES_API_URL = "http://localhost:3000/api/exercises/summary";
+import { API_ROOT_URL } from "../../utils/api";
+
+const API_BASE_URL = API_ROOT_URL;
+const EXERCISES_API_URL = `${API_ROOT_URL}/api/exercises/summary`;
 const DIFFICULTIES = [
   { value: "EASY", label: "Beginner" },
   { value: "MEDIUM", label: "Intermediate" },

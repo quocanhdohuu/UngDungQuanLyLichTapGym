@@ -18,7 +18,7 @@ export async function apiRequest<T>(
   const abort = () => controller.abort();
   options.signal?.addEventListener("abort", abort);
   if (options.signal?.aborted) controller.abort();
-  const timeout = setTimeout(abort, 8000);
+  const timeout = setTimeout(abort, 15000);
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...requestOptions,

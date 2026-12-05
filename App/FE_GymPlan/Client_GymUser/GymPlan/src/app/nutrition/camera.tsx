@@ -23,9 +23,38 @@ export default function NutritionCameraScreen() {
   const [statusMessage, setStatusMessage] = useState("");
 
   /**
+   * Trình chọn ảnh Web/PWA dùng input file chuẩn HTML5 (hỗ trợ mở trực tiếp Camera sau trên iOS Safari / Android Chrome)
+   */
+  const openWebFilePicker = (useCamera: boolean) => {
+    if (typeof document === "undefined") return;
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    if (useCamera) {
+      input.setAttribute("capture", "environment");
+    }
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const dataUrl = String(reader.result || "");
+        const base64Part = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+        await processAndAnalyze(dataUrl, base64Part);
+      };
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  };
+
+  /**
    * Mở Camera chụp ảnh trực tiếp
    */
   const handleTakePhoto = async () => {
+    if (Platform.OS === "web") {
+      openWebFilePicker(true);
+      return;
+    }
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
@@ -57,6 +86,10 @@ export default function NutritionCameraScreen() {
    * Chọn ảnh có sẵn từ thư viện ảnh (sử dụng System Picker không cần cấp quyền trên iOS)
    */
   const handlePickFromLibrary = async () => {
+    if (Platform.OS === "web") {
+      openWebFilePicker(false);
+      return;
+    }
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],

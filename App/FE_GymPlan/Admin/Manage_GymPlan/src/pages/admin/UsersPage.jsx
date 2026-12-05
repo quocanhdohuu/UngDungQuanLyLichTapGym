@@ -8,7 +8,9 @@ import AdminPagination from "../../components/admin/AdminPagination";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 
-const API_URL = "http://localhost:3000/api/users";
+import { API_ROOT_URL } from "../../utils/api";
+
+const API_URL = `${API_ROOT_URL}/api/users`;
 const PAGE_SIZE = 5;
 const DEFAULT_USER_PASSWORD = "123456";
 const FREQUENCY_OPTIONS = [

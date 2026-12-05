@@ -3,7 +3,9 @@ import AdminDateRangeFilter from "../../components/admin/AdminDateRangeFilter";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-const API_BASE_URL = "http://localhost:3000/api/dashboard";
+import { API_ROOT_URL } from "../../utils/api";
+
+const API_BASE_URL = `${API_ROOT_URL}/api/dashboard`;
 
 const formatNumber = (value) => Number(value ?? 0).toLocaleString("vi-VN");
 

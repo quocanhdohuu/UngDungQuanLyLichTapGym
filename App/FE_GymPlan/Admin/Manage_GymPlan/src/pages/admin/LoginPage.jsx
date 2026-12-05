@@ -4,7 +4,9 @@ import logo from "../../image/logo.png";
 import { isAuthenticatedAdmin, setAdminAuth } from "../../utils/auth";
 import "./LoginPage.css";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
+import { API_ROOT_URL } from "../../utils/api";
+
+const API_BASE_URL = API_ROOT_URL;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

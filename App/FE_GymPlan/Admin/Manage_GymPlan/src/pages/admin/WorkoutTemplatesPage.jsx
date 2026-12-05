@@ -6,7 +6,9 @@ import {
 import AdminPageHeader from "../../components/admin/AdminPageHeader";
 import { useEffect, useMemo, useState } from "react";
 
-const API_BASE_URL = "http://localhost:3000";
+import { API_ROOT_URL } from "../../utils/api";
+
+const API_BASE_URL = API_ROOT_URL;
 const DEFAULT_ADMIN_ID = 2;
 const LEVELS = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
 const WEEK_DAYS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"];
