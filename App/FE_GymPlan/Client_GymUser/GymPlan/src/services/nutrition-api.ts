@@ -174,12 +174,20 @@ export const nutritionApi = {
     if (imageUri) {
       // Gửi dạng multipart nếu có kèm file ảnh trực tiếp
       const formData = new FormData();
-      const filename = imageUri.split("/").pop() || "dish.jpg";
-      formData.append("image", {
-        uri: imageUri,
-        name: filename,
-        type: "image/jpeg",
-      } as any);
+      const filename = imageUri.startsWith("data:") ? "dish.jpg" : (imageUri.split("/").pop() || "dish.jpg");
+
+      try {
+        // Trên Web/PWA (hoặc data URL / blob URL), chuyển thành Blob chuẩn HTML5
+        const resBlob = await fetch(imageUri);
+        const blob = await resBlob.blob();
+        formData.append("image", blob, filename);
+      } catch {
+        formData.append("image", {
+          uri: imageUri,
+          name: filename,
+          type: "image/jpeg",
+        } as any);
+      }
 
       formData.append("profileId", String(payload.profileId));
       formData.append("mealType", payload.mealType);

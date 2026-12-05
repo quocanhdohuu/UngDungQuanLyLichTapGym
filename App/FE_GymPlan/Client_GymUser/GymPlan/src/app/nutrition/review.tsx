@@ -209,6 +209,14 @@ export default function NutritionReviewScreen() {
       await nutritionApi.logMeal(payload, rawImageUri || undefined);
       setIsSaving(false);
 
+      if (Platform.OS === "web") {
+        if (typeof window !== "undefined") {
+          window.alert(`🎉 Lưu bữa ăn thành công!\nĐã nạp ${liveTotals.totalKcal} kcal vào nhật ký hôm nay.`);
+        }
+        router.replace("/nutrition/history" as any);
+        return;
+      }
+
       Alert.alert(
         "🎉 Lưu bữa ăn thành công!",
         `Đã nạp ${liveTotals.totalKcal} kcal vào nhật ký hôm nay.`,
@@ -225,7 +233,12 @@ export default function NutritionReviewScreen() {
       );
     } catch (error: any) {
       setIsSaving(false);
-      Alert.alert("Lỗi lưu bữa ăn", error.message || "Không thể lưu nhật ký bữa ăn.");
+      const errMsg = error.message || "Không thể lưu nhật ký bữa ăn.";
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        window.alert(`Lỗi lưu bữa ăn: ${errMsg}`);
+      } else {
+        Alert.alert("Lỗi lưu bữa ăn", errMsg);
+      }
     }
   };
 

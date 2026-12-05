@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo, { NetInfoState } from "@react-native-community/netinfo";
+import { Platform } from "react-native";
 import { PlanExercise, PreviousPerformance, WorkoutDetail, userApi } from "./user-api";
 
 const CACHED_SESSION_KEY = "GYMPLAN_CACHED_WORKOUT_SESSION";
@@ -46,6 +47,21 @@ class WorkoutOfflineService {
   private async init() {
     if (this.initialized) return;
     this.initialized = true;
+
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      this.isOnline = typeof navigator !== "undefined" ? navigator.onLine !== false : true;
+      window.addEventListener("online", () => {
+        const becameOnline = !this.isOnline;
+        this.isOnline = true;
+        this.notifyListeners();
+        if (becameOnline) void this.syncNow();
+      });
+      window.addEventListener("offline", () => {
+        this.isOnline = false;
+        this.notifyListeners();
+      });
+      return;
+    }
 
     try {
       const state = await NetInfo.fetch();

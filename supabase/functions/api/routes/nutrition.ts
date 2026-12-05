@@ -312,7 +312,10 @@ nutritionRoutes.get("/daily-summary", async (c) => {
     { totalKcal: 0, totalProtein: 0, totalCarb: 0, totalFat: 0, mealCount: 0 },
   );
 
-  return c.json({ date, summary, meals: list });
+  return c.json({
+    status: "success",
+    data: { date, summary, meals: list },
+  });
 });
 
 // 5. GET /api/nutrition/meal/:mealLogId
