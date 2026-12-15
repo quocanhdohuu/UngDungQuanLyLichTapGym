@@ -3,7 +3,8 @@ const Equipment = require('../models/equipment.model');
 const EquipmentController = {
 
   getAll: (req, res) => {
-    Equipment.getAll((err, result) => {
+    const keyword = req.query.q || req.query.search || '';
+    Equipment.getAll(keyword, (err, result) => {
       if (err) {
         return res.status(500).json({
           message: 'Lỗi khi lấy dữ liệu',
@@ -27,7 +28,7 @@ const EquipmentController = {
 
       if (!result || result.length === 0) {
         return res.status(404).json({
-          message: 'Không tìm thấy dữ liệu'
+          message: 'Không tìm thấy thiết bị'
         });
       }
 
@@ -36,18 +37,28 @@ const EquipmentController = {
   },
 
   create: (req, res) => {
-    const data = req.body;
+    const equipmentName = String(req.body?.equipmentName || '').trim();
+    if (!equipmentName) {
+      return res.status(400).json({
+        message: 'Tên thiết bị không được để trống.'
+      });
+    }
 
-    Equipment.insert(data, (err, result) => {
+    Equipment.insert({ equipmentName }, (err, result) => {
       if (err) {
+        if (err.code === 'ER_DUP_ENTRY') {
+          return res.status(409).json({
+            message: 'Tên thiết bị đã tồn tại.'
+          });
+        }
         return res.status(500).json({
-          message: 'Thêm dữ liệu thất bại',
+          message: 'Thêm thiết bị thất bại',
           error: err
         });
       }
 
       res.status(201).json({
-        message: 'Thêm dữ liệu thành công',
+        message: 'Thêm thiết bị thành công',
         data: result
       });
     });
@@ -55,18 +66,34 @@ const EquipmentController = {
 
   update: (req, res) => {
     const id = req.params.equipmentId;
-    const data = req.body;
+    const equipmentName = String(req.body?.equipmentName || '').trim();
+    if (!equipmentName) {
+      return res.status(400).json({
+        message: 'Tên thiết bị không được để trống.'
+      });
+    }
 
-    Equipment.update(data, id, (err, result) => {
+    Equipment.update({ equipmentName }, id, (err, result) => {
       if (err) {
+        if (err.code === 'ER_DUP_ENTRY') {
+          return res.status(409).json({
+            message: 'Tên thiết bị đã tồn tại.'
+          });
+        }
         return res.status(500).json({
-          message: 'Cập nhật thất bại',
+          message: 'Cập nhật thiết bị thất bại',
           error: err
         });
       }
 
+      if (!result || result.affectedRows === 0) {
+        return res.status(404).json({
+          message: 'Không tìm thấy thiết bị để cập nhật.'
+        });
+      }
+
       res.json({
-        message: 'Cập nhật thành công',
+        message: 'Cập nhật thiết bị thành công',
         data: result
       });
     });
@@ -77,14 +104,25 @@ const EquipmentController = {
 
     Equipment.delete(id, (err, result) => {
       if (err) {
+        if (err.code === 'ER_ROW_IS_REFERENCED_2' || err.errno === 1451) {
+          return res.status(409).json({
+            message: 'Không thể xóa thiết bị đang được sử dụng trong bài tập.'
+          });
+        }
         return res.status(500).json({
-          message: 'Xóa thất bại',
+          message: 'Xóa thiết bị thất bại',
           error: err
         });
       }
 
+      if (!result || result.affectedRows === 0) {
+        return res.status(404).json({
+          message: 'Không tìm thấy thiết bị để xóa.'
+        });
+      }
+
       res.json({
-        message: 'Xóa thành công',
+        message: 'Xóa thiết bị thành công',
         data: result
       });
     });

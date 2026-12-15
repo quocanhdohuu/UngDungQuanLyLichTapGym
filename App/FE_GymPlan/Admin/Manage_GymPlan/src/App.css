@@ -5,11 +5,14 @@
   line-height: 1.4;
   font-weight: 400;
   color-scheme: dark;
+  --admin-color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   --admin-bg: #0d1316;
+  --admin-sidebar-bg: #0d1519;
+  --admin-backdrop: rgba(3, 8, 9, 0.72);
   --admin-on-primary: #071812;
   --admin-surface-hover: #253239;
   --admin-border-hover: rgba(136, 247, 174, 0.35);
@@ -68,6 +71,38 @@
   --shadow: var(--admin-shadow);
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+  --admin-color-scheme: light;
+  --admin-bg: #f3f6f8;
+  --admin-sidebar-bg: #ffffff;
+  --admin-backdrop: rgba(15, 23, 42, 0.45);
+  --admin-on-primary: #ffffff;
+  --admin-surface-hover: #eaf0f4;
+  --admin-border-hover: rgba(16, 158, 88, 0.4);
+  --admin-primary-soft: rgba(16, 158, 88, 0.12);
+  --admin-danger-soft: rgba(217, 56, 56, 0.12);
+  --admin-warning-soft: rgba(201, 122, 8, 0.12);
+  --admin-info: #0284c7;
+  --admin-purple: #7c3aed;
+  --admin-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23435560' stroke-width='1.8'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --admin-surface: #ffffff;
+  --admin-surface-strong: #f0f4f7;
+  --admin-surface-soft: #f7f9fb;
+  --admin-border: #dbe3e8;
+  --admin-border-soft: rgba(15, 23, 42, 0.08);
+  --admin-text: #111b21;
+  --admin-text-soft: #435560;
+  --admin-text-muted: #647580;
+  --admin-primary: #109e58;
+  --admin-primary-strong: #0d8549;
+  --admin-primary-deep: #096e3b;
+  --admin-danger: #d93838;
+  --admin-warning: #c97a08;
+  --admin-shadow: rgba(15, 23, 42, 0.08);
+  --panel-alt: #ffffff;
+}
+
 html,
 body,
 #root {
@@ -93,7 +128,7 @@ body {
   width: 270px;
   height: 100vh;
   flex: 0 0 270px;
-  background: #0d1519;
+  background: var(--admin-sidebar-bg);
   border-right: 1px solid var(--line);
   padding: 18px 16px 12px;
   display: flex;
@@ -151,6 +186,9 @@ body {
 }
 
 .sidebar-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -161,6 +199,7 @@ body {
   align-items: center;
   gap: 12px;
   height: 42px;
+  flex-shrink: 0;
   padding: 0 12px 0 10px;
   color: var(--text-soft);
   text-decoration: none;
@@ -171,10 +210,15 @@ body {
     color 0.2s ease;
 }
 
+.sidebar-nav-item:hover {
+  background: var(--admin-surface-hover);
+  color: var(--text);
+}
+
 .sidebar-nav-item.active {
   background: var(--admin-primary-soft);
   color: var(--green);
-  box-shadow: inset 0 0 0 1px rgba(136, 247, 174, 0.22);
+  box-shadow: inset 0 0 0 1px var(--admin-border-hover);
 }
 
 .sidebar-nav-item.active .nav-icon {
@@ -187,7 +231,7 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #d5dfd9;
+  color: var(--text-soft);
 }
 
 .nav-icon svg,
@@ -230,10 +274,16 @@ body {
   padding: 8px 8px;
   border-radius: 10px;
   text-align: left;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.sidebar-link-button:hover {
+  background: var(--admin-surface-hover);
+  color: var(--text);
 }
 
 .sidebar-link-button.danger {
-  color: #ffb7b7;
+  color: var(--red);
 }
 
 .admin-main-panel {
@@ -278,10 +328,21 @@ body {
   gap: 8px;
 }
 
+.header-current-page {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 12px;
+}
+
+.theme-toggle-btn {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 12px;
 }
 
 .header-search {
@@ -1394,7 +1455,7 @@ body {
 }
 
 .dashboard-date-input input {
-  color-scheme: dark;
+  color-scheme: var(--admin-color-scheme, dark);
   color: var(--text);
   background: var(--panel-soft);
   border: 1px solid var(--line);
@@ -1631,4 +1692,109 @@ body {
     max-width: none;
     text-align: left;
   }
+}
+
+/* Catalog & Nutrition management pages */
+.catalog-table {
+  min-width: 720px;
+}
+
+.nutrition-table {
+  min-width: 1120px;
+}
+
+.nutrition-name-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--admin-font-small);
+}
+
+.nutrition-macro-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nutrition-macro-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--admin-radius-sm);
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  font-size: var(--admin-font-small);
+  font-weight: 600;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
+.nutrition-macro-pill.protein {
+  color: var(--green);
+}
+
+.nutrition-macro-pill.carb {
+  color: var(--admin-info);
+}
+
+.nutrition-macro-pill.fat {
+  color: var(--orange);
+}
+
+.nutrition-field-hint {
+  font-weight: 400;
+  font-size: var(--admin-font-small);
+  color: var(--text-muted);
+}
+
+.nutrition-checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: var(--admin-space-3);
+  padding: var(--admin-space-3);
+  margin-bottom: var(--admin-space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--admin-control-radius);
+  background: var(--panel-soft);
+  cursor: pointer;
+  color: var(--text);
+  font-size: var(--admin-font-body);
+  font-weight: 600;
+}
+
+.nutrition-checkbox-field small {
+  display: block;
+  font-weight: 400;
+  color: var(--text-muted);
+  font-size: var(--admin-font-small);
+}
+
+.nutrition-preview-box {
+  padding: var(--admin-space-3) var(--admin-space-4);
+  border: 1px solid var(--admin-border-hover);
+  border-radius: var(--admin-control-radius);
+  background: var(--admin-primary-soft);
+  display: flex;
+  flex-direction: column;
+  gap: var(--admin-space-2);
+}
+
+.nutrition-preview-title {
+  color: var(--green);
+  font-size: var(--admin-font-small);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.nutrition-preview-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--admin-space-4);
+  color: var(--text);
+  font-size: var(--admin-font-body);
+}
+
+.nutrition-preview-stats span {
+  color: var(--text-soft);
 }

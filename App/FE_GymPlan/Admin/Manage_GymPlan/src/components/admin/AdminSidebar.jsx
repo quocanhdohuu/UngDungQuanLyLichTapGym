@@ -6,6 +6,9 @@ const navItems = [
   { to: "/admin/dashboard", label: "Trang chủ", icon: "dashboard" },
   { to: "/admin/users", label: "Người dùng", icon: "users" },
   { to: "/admin/exercises", label: "Bài tập", icon: "exercise" },
+  { to: "/admin/muscle-groups", label: "Nhóm cơ", icon: "muscle" },
+  { to: "/admin/equipment", label: "Thiết bị", icon: "equipment" },
+  { to: "/admin/nutrition", label: "Dinh dưỡng", icon: "nutrition" },
   { to: "/admin/workout-templates", label: "Lịch tập", icon: "calendar" },
   { to: "/admin/settings", label: "Cấu hình hệ thống", icon: "settings" },
 ];
@@ -44,6 +47,28 @@ function Icon({ name, className = "" }) {
           <path d="M5 9.5h14" />
           <path d="M7 6.5v6M17 6.5v6M8 12.5v6m8-6v6M8 17h8" />
           <path d="M10 4.5h4v3h-4z" />
+        </svg>
+      );
+    case "muscle":
+      return (
+        <svg {...commonProps}>
+          <path d="M12 4a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z" />
+          <path d="M5 9.5c2.2 1.2 4.5 1.8 7 1.8s4.8-.6 7-1.8" />
+          <path d="M9 11.5v4.5l-1.5 4M15 11.5v4.5l1.5 4M9 15.5h6" />
+        </svg>
+      );
+    case "equipment":
+      return (
+        <svg {...commonProps}>
+          <path d="M6 7v10M18 7v10M3.5 9.5v5M20.5 9.5v5M6 12h12" />
+        </svg>
+      );
+    case "nutrition":
+      return (
+        <svg {...commonProps}>
+          <path d="M12 6c3.5 0 6 2.5 6 6.2 0 4.1-2.5 7.3-6 7.3s-6-3.2-6-7.3C6 8.5 8.5 6 12 6Z" />
+          <path d="M12 6c0-2 1.4-3.3 3.2-3.5" />
+          <path d="M12 6c-.8-1.4-2.2-2.2-3.8-2.2" />
         </svg>
       );
     case "calendar":

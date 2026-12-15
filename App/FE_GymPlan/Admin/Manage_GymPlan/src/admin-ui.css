@@ -430,6 +430,31 @@
   border-color: rgba(136, 247, 174, 0.25);
 }
 
+:root[data-theme="light"] .admin-badge--goal,
+:root[data-theme="light"] .admin-badge--goal.muscle-gain {
+  background: rgba(2, 132, 199, 0.1);
+  color: #0369a1;
+  border-color: rgba(2, 132, 199, 0.28);
+}
+
+:root[data-theme="light"] .admin-badge--goal.fat-loss {
+  background: rgba(217, 56, 56, 0.1);
+  color: #b91c1c;
+  border-color: rgba(217, 56, 56, 0.28);
+}
+
+:root[data-theme="light"] .admin-badge--goal.strength {
+  background: rgba(124, 58, 237, 0.1);
+  color: #6d28d9;
+  border-color: rgba(124, 58, 237, 0.28);
+}
+
+:root[data-theme="light"] .admin-badge--goal.general-fitness {
+  background: rgba(16, 158, 88, 0.1);
+  color: #0d8549;
+  border-color: rgba(16, 158, 88, 0.28);
+}
+
 .difficulty-tag {
   text-transform: uppercase;
 }
@@ -623,7 +648,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--admin-space-6);
-  background: rgba(3, 8, 9, 0.72);
+  background: var(--admin-backdrop, rgba(3, 8, 9, 0.72));
 }
 
 .admin-modal {
@@ -656,6 +681,25 @@
 .admin-modal-actions {
   justify-content: flex-end;
   margin-top: var(--admin-space-6);
+}
+
+.admin-table-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--admin-space-2);
+}
+
+.admin-code-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--admin-radius-sm);
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--admin-font-small);
 }
 
 @media (max-width: 1200px) {

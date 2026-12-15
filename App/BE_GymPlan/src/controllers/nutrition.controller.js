@@ -2,6 +2,75 @@ const NutritionModel = require("../models/nutrition.model");
 const aiNutritionService = require("../services/aiNutritionService");
 const cloudinaryService = require("../services/cloudinaryService");
 
+const ALLOWED_CATEGORIES = new Set([
+  "PROTEIN",
+  "CARB",
+  "FAT",
+  "VEG",
+  "FRUIT",
+  "DAIRY",
+  "BEVERAGE",
+  "OTHER",
+]);
+
+function validateIngredientPayload(body = {}) {
+  const code = String(body.code || "").trim();
+  const nameVi = String(body.nameVi || "").trim();
+  const nameEn = body.nameEn != null ? String(body.nameEn).trim() : null;
+  const category = String(body.category || "OTHER").trim().toUpperCase();
+  const kcalPerGram = Number(body.kcalPerGram);
+  const proteinPerGram = Number(body.proteinPerGram);
+  const carbPerGram = Number(body.carbPerGram);
+  const fatPerGram = Number(body.fatPerGram);
+  const servingSizeGrams =
+    body.servingSizeGrams !== undefined && body.servingSizeGrams !== ""
+      ? Number(body.servingSizeGrams)
+      : 100;
+  const isAiSupported =
+    body.isAiSupported === undefined ? true : Boolean(body.isAiSupported);
+
+  if (!code) return { error: "Mã code nguyên liệu không được để trống." };
+  if (!/^[a-zA-Z0-9_-]{1,50}$/.test(code)) {
+    return {
+      error: "Mã code chỉ gồm chữ cái, số, dấu gạch dưới (_) hoặc gạch ngang (-), tối đa 50 ký tự.",
+    };
+  }
+  if (!nameVi) return { error: "Tên tiếng Việt không được để trống." };
+  if (!ALLOWED_CATEGORIES.has(category)) {
+    return { error: "Nhóm dinh dưỡng không hợp lệ." };
+  }
+
+  for (const [label, val] of [
+    ["Kcal/gram", kcalPerGram],
+    ["Protein/gram", proteinPerGram],
+    ["Carb/gram", carbPerGram],
+    ["Fat/gram", fatPerGram],
+  ]) {
+    if (!Number.isFinite(val) || val < 0 || val > 99.9999) {
+      return { error: `${label} phải là số từ 0 đến 99.9999.` };
+    }
+  }
+
+  if (!Number.isFinite(servingSizeGrams) || servingSizeGrams <= 0 || servingSizeGrams > 9999.99) {
+    return { error: "Khẩu phần gợi ý (gram) phải lớn hơn 0 và tối đa 9999.99." };
+  }
+
+  return {
+    data: {
+      code,
+      nameVi,
+      nameEn: nameEn || null,
+      category,
+      kcalPerGram: Number(kcalPerGram.toFixed(4)),
+      proteinPerGram: Number(proteinPerGram.toFixed(4)),
+      carbPerGram: Number(carbPerGram.toFixed(4)),
+      fatPerGram: Number(fatPerGram.toFixed(4)),
+      servingSizeGrams: Number(servingSizeGrams.toFixed(2)),
+      isAiSupported,
+    },
+  };
+}
+
 const nutritionController = {
   /**
    * API 1: Phân tích ảnh món ăn từ camera/thư viện ảnh
@@ -198,10 +267,21 @@ const nutritionController = {
    */
   searchIngredients: async (req, res) => {
     try {
-      const keyword = req.query.q || "";
+      const keyword = req.query.q || req.query.search || "";
       const category = req.query.category || null;
+      const aiParam = req.query.isAiSupported;
+      const aiSupported =
+        aiParam === "true" || aiParam === "1"
+          ? true
+          : aiParam === "false" || aiParam === "0"
+            ? false
+            : null;
 
-      const ingredients = await NutritionModel.searchIngredients(keyword, category);
+      const ingredients = await NutritionModel.searchIngredients(
+        keyword,
+        category,
+        aiSupported
+      );
 
       return res.status(200).json({
         status: "success",
@@ -211,6 +291,85 @@ const nutritionController = {
     } catch (err) {
       console.error("[nutritionController.searchIngredients] Lỗi:", err);
       return res.status(500).json({ message: "Lỗi tra cứu danh mục nguyên liệu: " + err.message });
+    }
+  },
+
+  getIngredientById: async (req, res) => {
+    try {
+      const ingredientId = Number(req.params.ingredientId);
+      const ingredient = await NutritionModel.getIngredientById(ingredientId);
+      if (!ingredient) {
+        return res.status(404).json({ message: "Không tìm thấy thành phần dinh dưỡng." });
+      }
+      return res.status(200).json({ status: "success", data: ingredient });
+    } catch (err) {
+      return res.status(500).json({ message: "Lỗi lấy chi tiết thành phần dinh dưỡng: " + err.message });
+    }
+  },
+
+  createIngredient: async (req, res) => {
+    try {
+      const { error, data } = validateIngredientPayload(req.body);
+      if (error) return res.status(400).json({ message: error });
+
+      const created = await NutritionModel.createIngredient(data);
+      return res.status(201).json({
+        status: "success",
+        message: "Thêm thành phần dinh dưỡng thành công.",
+        data: created,
+      });
+    } catch (err) {
+      if (err.code === "ER_DUP_ENTRY") {
+        return res.status(409).json({ message: "Mã code thành phần dinh dưỡng đã tồn tại." });
+      }
+      console.error("[nutritionController.createIngredient] Lỗi:", err);
+      return res.status(500).json({ message: "Thêm thành phần dinh dưỡng thất bại: " + err.message });
+    }
+  },
+
+  updateIngredient: async (req, res) => {
+    try {
+      const ingredientId = Number(req.params.ingredientId);
+      const { error, data } = validateIngredientPayload(req.body);
+      if (error) return res.status(400).json({ message: error });
+
+      const updated = await NutritionModel.updateIngredient(ingredientId, data);
+      if (!updated) {
+        return res.status(404).json({ message: "Không tìm thấy thành phần dinh dưỡng để cập nhật." });
+      }
+      return res.status(200).json({
+        status: "success",
+        message: "Cập nhật thành phần dinh dưỡng thành công.",
+        data: updated,
+      });
+    } catch (err) {
+      if (err.code === "ER_DUP_ENTRY") {
+        return res.status(409).json({ message: "Mã code thành phần dinh dưỡng đã tồn tại." });
+      }
+      console.error("[nutritionController.updateIngredient] Lỗi:", err);
+      return res.status(500).json({ message: "Cập nhật thành phần dinh dưỡng thất bại: " + err.message });
+    }
+  },
+
+  deleteIngredient: async (req, res) => {
+    try {
+      const ingredientId = Number(req.params.ingredientId);
+      const deleted = await NutritionModel.deleteIngredient(ingredientId);
+      if (!deleted) {
+        return res.status(404).json({ message: "Không tìm thấy thành phần dinh dưỡng để xóa." });
+      }
+      return res.status(200).json({
+        status: "success",
+        message: "Xóa thành phần dinh dưỡng thành công.",
+      });
+    } catch (err) {
+      if (err.code === "ER_ROW_IS_REFERENCED_2" || err.errno === 1451) {
+        return res.status(409).json({
+          message: "Không thể xóa thành phần dinh dưỡng đang được sử dụng trong nhật ký bữa ăn.",
+        });
+      }
+      console.error("[nutritionController.deleteIngredient] Lỗi:", err);
+      return res.status(500).json({ message: "Xóa thành phần dinh dưỡng thất bại: " + err.message });
     }
   },
 

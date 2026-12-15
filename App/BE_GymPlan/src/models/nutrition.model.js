@@ -4,11 +4,11 @@ const NutritionModel = {
   /**
    * Tìm kiếm nguyên liệu theo từ khóa hoặc danh mục
    */
-  searchIngredients: async (keyword = "", category = null) => {
+  searchIngredients: async (keyword = "", category = null, aiSupported = null) => {
     let sql = `
       SELECT ingredientId, code, nameVi, nameEn, category, 
              kcalPerGram, proteinPerGram, carbPerGram, fatPerGram, 
-             servingSizeGrams, isAiSupported
+             servingSizeGrams, isAiSupported, createdAt
       FROM NutritionIngredients
       WHERE 1=1
     `;
@@ -25,10 +25,83 @@ const NutritionModel = {
       params.push(category);
     }
 
-    sql += " ORDER BY isAiSupported DESC, nameVi ASC";
+    if (aiSupported === true || aiSupported === false) {
+      sql += " AND isAiSupported = ?";
+      params.push(aiSupported ? 1 : 0);
+    }
+
+    sql += " ORDER BY ingredientId DESC";
 
     const [rows] = await db.promise().query(sql, params);
     return rows;
+  },
+
+  getIngredientById: async (ingredientId) => {
+    const [rows] = await db.promise().query(
+      `SELECT ingredientId, code, nameVi, nameEn, category,
+              kcalPerGram, proteinPerGram, carbPerGram, fatPerGram,
+              servingSizeGrams, isAiSupported, createdAt
+       FROM NutritionIngredients
+       WHERE ingredientId = ?`,
+      [ingredientId]
+    );
+    return rows[0] || null;
+  },
+
+  createIngredient: async (data) => {
+    const sql = `
+      INSERT INTO NutritionIngredients
+      (code, nameVi, nameEn, category, kcalPerGram, proteinPerGram, carbPerGram, fatPerGram, servingSizeGrams, isAiSupported)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+    const params = [
+      data.code,
+      data.nameVi,
+      data.nameEn || null,
+      data.category,
+      data.kcalPerGram,
+      data.proteinPerGram,
+      data.carbPerGram,
+      data.fatPerGram,
+      data.servingSizeGrams,
+      data.isAiSupported ? 1 : 0,
+    ];
+    const [result] = await db.promise().query(sql, params);
+    return NutritionModel.getIngredientById(result.insertId);
+  },
+
+  updateIngredient: async (ingredientId, data) => {
+    const sql = `
+      UPDATE NutritionIngredients
+      SET code = ?, nameVi = ?, nameEn = ?, category = ?,
+          kcalPerGram = ?, proteinPerGram = ?, carbPerGram = ?, fatPerGram = ?,
+          servingSizeGrams = ?, isAiSupported = ?
+      WHERE ingredientId = ?
+    `;
+    const params = [
+      data.code,
+      data.nameVi,
+      data.nameEn || null,
+      data.category,
+      data.kcalPerGram,
+      data.proteinPerGram,
+      data.carbPerGram,
+      data.fatPerGram,
+      data.servingSizeGrams,
+      data.isAiSupported ? 1 : 0,
+      ingredientId,
+    ];
+    const [result] = await db.promise().query(sql, params);
+    if (result.affectedRows === 0) return null;
+    return NutritionModel.getIngredientById(ingredientId);
+  },
+
+  deleteIngredient: async (ingredientId) => {
+    const [result] = await db.promise().query(
+      `DELETE FROM NutritionIngredients WHERE ingredientId = ?`,
+      [ingredientId]
+    );
+    return result.affectedRows > 0;
   },
 
   /**

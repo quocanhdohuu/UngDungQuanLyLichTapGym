@@ -41,8 +41,12 @@ router.post("/analyze-image", upload.single("image"), nutritionController.analyz
 // 2. Chốt & lưu nhật ký bữa ăn
 router.post("/log-meal", upload.single("image"), nutritionController.logMeal);
 
-// 3. Tìm kiếm danh mục nguyên liệu chuẩn
+// 3. Quản lý danh mục nguyên liệu chuẩn (Tìm kiếm, Xem, Thêm, Sửa, Xóa)
 router.get("/ingredients", nutritionController.searchIngredients);
+router.get("/ingredients/:ingredientId", nutritionController.getIngredientById);
+router.post("/ingredients", nutritionController.createIngredient);
+router.put("/ingredients/:ingredientId", nutritionController.updateIngredient);
+router.delete("/ingredients/:ingredientId", nutritionController.deleteIngredient);
 
 // 4. Lấy tổng hợp dinh dưỡng trong ngày
 router.get("/daily-summary", nutritionController.getDailySummary);

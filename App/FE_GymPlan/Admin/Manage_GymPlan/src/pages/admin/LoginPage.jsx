@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import logo from "../../image/logo.png";
 import { isAuthenticatedAdmin, setAdminAuth } from "../../utils/auth";
+import { AdminIcon } from "../../components/admin/AdminControls";
+import { useAdminTheme } from "../../utils/theme";
 import "./LoginPage.css";
 
 import { API_ROOT_URL } from "../../utils/api";
@@ -72,6 +74,8 @@ function AlertIcon() {
 function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { theme, toggleTheme } = useAdminTheme();
+  const isDark = theme === "dark";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -195,6 +199,16 @@ function LoginPage() {
 
   return (
     <div className="admin-login-page">
+      <button
+        type="button"
+        className="admin-button admin-button--secondary theme-toggle-btn admin-login-theme-toggle"
+        onClick={toggleTheme}
+        aria-label={isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
+        title={isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
+      >
+        <AdminIcon name={isDark ? "sun" : "moon"} />
+        <span>{isDark ? "Sáng" : "Tối"}</span>
+      </button>
       <div className="admin-login-container">
         <div className="admin-login-card">
           <header className="admin-login-header">

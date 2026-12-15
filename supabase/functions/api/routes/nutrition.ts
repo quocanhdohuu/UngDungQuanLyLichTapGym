@@ -267,19 +267,139 @@ nutritionRoutes.post("/log-meal", async (c) => {
   }
 });
 
+const ALLOWED_CATEGORIES = new Set([
+  "PROTEIN",
+  "CARB",
+  "FAT",
+  "VEG",
+  "FRUIT",
+  "DAIRY",
+  "BEVERAGE",
+  "OTHER",
+]);
+
+function validateIngredientBody(body: Record<string, unknown> = {}) {
+  const code = String(body.code || "").trim();
+  const nameVi = String(body.nameVi || "").trim();
+  const nameEn = body.nameEn != null ? String(body.nameEn).trim() : null;
+  const category = String(body.category || "OTHER").trim().toUpperCase();
+  const kcalPerGram = Number(body.kcalPerGram);
+  const proteinPerGram = Number(body.proteinPerGram);
+  const carbPerGram = Number(body.carbPerGram);
+  const fatPerGram = Number(body.fatPerGram);
+  const servingSizeGrams =
+    body.servingSizeGrams !== undefined && body.servingSizeGrams !== ""
+      ? Number(body.servingSizeGrams)
+      : 100;
+  const isAiSupported =
+    body.isAiSupported === undefined ? true : Boolean(body.isAiSupported);
+
+  if (!code) return { error: "Mã code nguyên liệu không được để trống." };
+  if (!/^[a-zA-Z0-9_-]{1,50}$/.test(code)) {
+    return { error: "Mã code chỉ gồm chữ cái, số, dấu gạch dưới (_) hoặc gạch ngang (-), tối đa 50 ký tự." };
+  }
+  if (!nameVi) return { error: "Tên tiếng Việt không được để trống." };
+  if (!ALLOWED_CATEGORIES.has(category)) return { error: "Nhóm dinh dưỡng không hợp lệ." };
+
+  for (const [label, val] of [
+    ["Kcal/gram", kcalPerGram],
+    ["Protein/gram", proteinPerGram],
+    ["Carb/gram", carbPerGram],
+    ["Fat/gram", fatPerGram],
+  ] as const) {
+    if (!Number.isFinite(val) || val < 0 || val > 99.9999) {
+      return { error: `${label} phải là số từ 0 đến 99.9999.` };
+    }
+  }
+  if (!Number.isFinite(servingSizeGrams) || servingSizeGrams <= 0 || servingSizeGrams > 9999.99) {
+    return { error: "Khẩu phần gợi ý (gram) phải lớn hơn 0 và tối đa 9999.99." };
+  }
+
+  return {
+    data: {
+      code,
+      nameVi,
+      nameEn: nameEn || null,
+      category,
+      kcalPerGram: Number(kcalPerGram.toFixed(4)),
+      proteinPerGram: Number(proteinPerGram.toFixed(4)),
+      carbPerGram: Number(carbPerGram.toFixed(4)),
+      fatPerGram: Number(fatPerGram.toFixed(4)),
+      servingSizeGrams: Number(servingSizeGrams.toFixed(2)),
+      isAiSupported,
+    },
+  };
+}
+
 // 3. GET /api/nutrition/ingredients
 nutritionRoutes.get("/ingredients", async (c) => {
   const search = (c.req.query("q") || c.req.query("search") || "").trim();
   const category = (c.req.query("category") || "").trim();
+  const aiParam = c.req.query("isAiSupported");
   const sb = getSupabaseAdmin();
 
-  let query = sb.from("NutritionIngredients").select("*").order("nameVi", { ascending: true });
+  let query = sb.from("NutritionIngredients").select("*").order("ingredientId", { ascending: false });
   if (category && category !== "ALL") query = query.eq("category", category);
+  if (aiParam === "true" || aiParam === "1") query = query.eq("isAiSupported", true);
+  if (aiParam === "false" || aiParam === "0") query = query.eq("isAiSupported", false);
   if (search) query = query.or(`nameVi.ilike.%${search}%,nameEn.ilike.%${search}%,code.ilike.%${search}%`);
 
   const { data, error } = await query;
   if (error) return c.json({ message: error.message }, 500);
-  return c.json({ data: data || [] });
+  return c.json({ status: "success", total: (data || []).length, data: data || [] });
+});
+
+nutritionRoutes.post("/ingredients", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const { error: valErr, data: payload } = validateIngredientBody(body);
+  if (valErr || !payload) return c.json({ message: valErr }, 400);
+
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb.from("NutritionIngredients").insert(payload).select("*").single();
+  if (error) {
+    if (error.code === "23505") return c.json({ message: "Mã code thành phần dinh dưỡng đã tồn tại." }, 409);
+    return c.json({ message: error.message }, 500);
+  }
+  return c.json({ status: "success", message: "Thêm thành phần dinh dưỡng thành công.", data }, 201);
+});
+
+nutritionRoutes.put("/ingredients/:ingredientId", async (c) => {
+  const ingredientId = Number(c.req.param("ingredientId"));
+  const body = await c.req.json().catch(() => ({}));
+  const { error: valErr, data: payload } = validateIngredientBody(body);
+  if (valErr || !payload) return c.json({ message: valErr }, 400);
+
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("NutritionIngredients")
+    .update(payload)
+    .eq("ingredientId", ingredientId)
+    .select("*")
+    .maybeSingle();
+  if (error) {
+    if (error.code === "23505") return c.json({ message: "Mã code thành phần dinh dưỡng đã tồn tại." }, 409);
+    return c.json({ message: error.message }, 500);
+  }
+  if (!data) return c.json({ message: "Không tìm thấy thành phần dinh dưỡng để cập nhật." }, 404);
+  return c.json({ status: "success", message: "Cập nhật thành phần dinh dưỡng thành công.", data });
+});
+
+nutritionRoutes.delete("/ingredients/:ingredientId", async (c) => {
+  const ingredientId = Number(c.req.param("ingredientId"));
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("NutritionIngredients")
+    .delete()
+    .eq("ingredientId", ingredientId)
+    .select("ingredientId");
+  if (error) {
+    if (error.code === "23503") {
+      return c.json({ message: "Không thể xóa thành phần dinh dưỡng đang được sử dụng trong nhật ký bữa ăn." }, 409);
+    }
+    return c.json({ message: error.message }, 500);
+  }
+  if (!data || data.length === 0) return c.json({ message: "Không tìm thấy thành phần dinh dưỡng để xóa." }, 404);
+  return c.json({ status: "success", message: "Xóa thành phần dinh dưỡng thành công." });
 });
 
 // 4. GET /api/nutrition/daily-summary

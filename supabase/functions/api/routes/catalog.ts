@@ -189,15 +189,139 @@ catalogRoutes.get("/api/workoutplans/:id/detail", getPlanDetailHandler);
 
 // ==================== MUSCLE GROUPS & EQUIPMENT ====================
 catalogRoutes.get("/musclegroups", async (c) => {
+  const q = (c.req.query("q") || c.req.query("search") || "").trim();
   const sb = getSupabaseAdmin();
-  const { data } = await sb.from("MuscleGroups").select("*").order("groupId", { ascending: true });
+  let query = sb.from("MuscleGroups").select("*").order("groupId", { ascending: true });
+  if (q) query = query.or(`groupName.ilike.%${q}%,function.ilike.%${q}%`);
+  const { data, error } = await query;
+  if (error) return c.json({ message: error.message }, 500);
   return c.json(data || []);
 });
 
-catalogRoutes.get("/equipment", async (c) => {
+catalogRoutes.post("/musclegroups", async (c) => {
+  const body = await c.req.json();
+  const groupName = String(body?.groupName || "").trim();
+  const func = body?.function != null ? String(body.function).trim() : null;
+  if (!groupName) return c.json({ message: "Tên nhóm cơ không được để trống." }, 400);
+
   const sb = getSupabaseAdmin();
-  const { data } = await sb.from("Equipment").select("*").order("equipmentId", { ascending: true });
+  const { data, error } = await sb
+    .from("MuscleGroups")
+    .insert({ groupName, function: func || null })
+    .select("*")
+    .single();
+  if (error) {
+    if (error.code === "23505") return c.json({ message: "Tên nhóm cơ đã tồn tại." }, 409);
+    return c.json({ message: error.message }, 500);
+  }
+  return c.json({ message: "Thêm nhóm cơ thành công", data }, 201);
+});
+
+catalogRoutes.put("/musclegroups/:groupId", async (c) => {
+  const groupId = Number(c.req.param("groupId"));
+  const body = await c.req.json();
+  const groupName = String(body?.groupName || "").trim();
+  const func = body?.function != null ? String(body.function).trim() : null;
+  if (!groupName) return c.json({ message: "Tên nhóm cơ không được để trống." }, 400);
+
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("MuscleGroups")
+    .update({ groupName, function: func || null })
+    .eq("groupId", groupId)
+    .select("*")
+    .maybeSingle();
+  if (error) {
+    if (error.code === "23505") return c.json({ message: "Tên nhóm cơ đã tồn tại." }, 409);
+    return c.json({ message: error.message }, 500);
+  }
+  if (!data) return c.json({ message: "Không tìm thấy nhóm cơ để cập nhật." }, 404);
+  return c.json({ message: "Cập nhật nhóm cơ thành công", data });
+});
+
+catalogRoutes.delete("/musclegroups/:groupId", async (c) => {
+  const groupId = Number(c.req.param("groupId"));
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("MuscleGroups")
+    .delete()
+    .eq("groupId", groupId)
+    .select("groupId");
+  if (error) {
+    if (error.code === "23503") {
+      return c.json({ message: "Không thể xóa nhóm cơ đang được sử dụng trong bài tập." }, 409);
+    }
+    return c.json({ message: error.message }, 500);
+  }
+  if (!data || data.length === 0) return c.json({ message: "Không tìm thấy nhóm cơ để xóa." }, 404);
+  return c.json({ message: "Xóa nhóm cơ thành công" });
+});
+
+catalogRoutes.get("/equipment", async (c) => {
+  const q = (c.req.query("q") || c.req.query("search") || "").trim();
+  const sb = getSupabaseAdmin();
+  let query = sb.from("Equipment").select("*").order("equipmentId", { ascending: true });
+  if (q) query = query.ilike("equipmentName", `%${q}%`);
+  const { data, error } = await query;
+  if (error) return c.json({ message: error.message }, 500);
   return c.json(data || []);
+});
+
+catalogRoutes.post("/equipment", async (c) => {
+  const body = await c.req.json();
+  const equipmentName = String(body?.equipmentName || "").trim();
+  if (!equipmentName) return c.json({ message: "Tên thiết bị không được để trống." }, 400);
+
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("Equipment")
+    .insert({ equipmentName })
+    .select("*")
+    .single();
+  if (error) {
+    if (error.code === "23505") return c.json({ message: "Tên thiết bị đã tồn tại." }, 409);
+    return c.json({ message: error.message }, 500);
+  }
+  return c.json({ message: "Thêm thiết bị thành công", data }, 201);
+});
+
+catalogRoutes.put("/equipment/:equipmentId", async (c) => {
+  const equipmentId = Number(c.req.param("equipmentId"));
+  const body = await c.req.json();
+  const equipmentName = String(body?.equipmentName || "").trim();
+  if (!equipmentName) return c.json({ message: "Tên thiết bị không được để trống." }, 400);
+
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("Equipment")
+    .update({ equipmentName })
+    .eq("equipmentId", equipmentId)
+    .select("*")
+    .maybeSingle();
+  if (error) {
+    if (error.code === "23505") return c.json({ message: "Tên thiết bị đã tồn tại." }, 409);
+    return c.json({ message: error.message }, 500);
+  }
+  if (!data) return c.json({ message: "Không tìm thấy thiết bị để cập nhật." }, 404);
+  return c.json({ message: "Cập nhật thiết bị thành công", data });
+});
+
+catalogRoutes.delete("/equipment/:equipmentId", async (c) => {
+  const equipmentId = Number(c.req.param("equipmentId"));
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("Equipment")
+    .delete()
+    .eq("equipmentId", equipmentId)
+    .select("equipmentId");
+  if (error) {
+    if (error.code === "23503") {
+      return c.json({ message: "Không thể xóa thiết bị đang được sử dụng trong bài tập." }, 409);
+    }
+    return c.json({ message: error.message }, 500);
+  }
+  if (!data || data.length === 0) return c.json({ message: "Không tìm thấy thiết bị để xóa." }, 404);
+  return c.json({ message: "Xóa thiết bị thành công" });
 });
 
 // ==================== ADMIN: USERS ====================

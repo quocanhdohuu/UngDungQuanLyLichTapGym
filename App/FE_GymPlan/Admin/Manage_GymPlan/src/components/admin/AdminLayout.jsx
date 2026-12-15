@@ -6,6 +6,9 @@ const adminPathLabelMap = {
   "/admin/dashboard": "Dashboard",
   "/admin/users": "Người dùng",
   "/admin/exercises": "Bài tập",
+  "/admin/muscle-groups": "Nhóm cơ",
+  "/admin/equipment": "Thiết bị",
+  "/admin/nutrition": "Thành phần dinh dưỡng",
   "/admin/workout-templates": "Lịch tập mẫu",
   "/admin/settings": "Cấu hình hệ thống",
 };

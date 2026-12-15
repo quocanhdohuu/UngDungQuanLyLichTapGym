@@ -1,8 +1,11 @@
 import { AdminIcon } from "./AdminControls";
 import { getAdminAuth } from "../../utils/auth";
+import { useAdminTheme } from "../../utils/theme";
 
-const AdminHeader = () => {
+const AdminHeader = ({ pageLabel }) => {
   const admin = getAdminAuth();
+  const { theme, toggleTheme } = useAdminTheme();
+  const isDark = theme === "dark";
   const displayName = admin?.username
     ? `Admin ${admin.username}`
     : "Admin Quoc Anh";
@@ -16,6 +19,12 @@ const AdminHeader = () => {
         <span className="header-workspace">WORKSPACE</span>
         <div className="header-crumbs">
           <span>Quản trị viên GYMF0RLIFE</span>
+          {pageLabel && (
+            <>
+              <span aria-hidden="true">/</span>
+              <strong className="header-current-page">{pageLabel}</strong>
+            </>
+          )}
         </div>
       </div>
 
@@ -29,6 +38,17 @@ const AdminHeader = () => {
             aria-label="Search input"
           />
         </label>
+
+        <button
+          type="button"
+          className="admin-button admin-button--secondary theme-toggle-btn"
+          onClick={toggleTheme}
+          aria-label={isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
+          title={isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
+        >
+          <AdminIcon name={isDark ? "sun" : "moon"} />
+          <span>{isDark ? "Sáng" : "Tối"}</span>
+        </button>
 
         <button
           type="button"

@@ -16,9 +16,22 @@ Musclegroups.getById = (groupId, callback) => {
   });
 };
 
-Musclegroups.getAll = (callback) => {
-  const sqlString = "SELECT * FROM `musclegroups`";
-  db.query(sqlString, (err, result) => {
+Musclegroups.getAll = (keywordOrCallback, maybeCallback) => {
+  const callback =
+    typeof keywordOrCallback === "function" ? keywordOrCallback : maybeCallback;
+  const keyword =
+    typeof keywordOrCallback === "string" ? keywordOrCallback.trim() : "";
+
+  let sqlString = "SELECT * FROM `musclegroups`";
+  const params = [];
+  if (keyword) {
+    sqlString += " WHERE `groupName` LIKE ? OR `function` LIKE ?";
+    const pattern = `%${keyword}%`;
+    params.push(pattern, pattern);
+  }
+  sqlString += " ORDER BY `groupId` ASC";
+
+  db.query(sqlString, params, (err, result) => {
     if (err) {
       return callback(err);
     }
@@ -27,22 +40,34 @@ Musclegroups.getAll = (callback) => {
 };
 
 Musclegroups.insert = (musclegroups, callback) => {
+  const payload = {
+    groupName: musclegroups.groupName,
+    function: musclegroups.function ?? null,
+  };
   const sqlString = "INSERT INTO `musclegroups` SET ?";
-  db.query(sqlString, musclegroups, (err, res) => {
+  db.query(sqlString, payload, (err, res) => {
     if (err) {
       return callback(err);
     }
-    callback(null, { groupId: res.insertId, ...musclegroups });
+    callback(null, { groupId: res.insertId, ...payload });
   });
 };
 
 Musclegroups.update = (musclegroups, groupId, callback) => {
+  const payload = {
+    groupName: musclegroups.groupName,
+    function: musclegroups.function ?? null,
+  };
   const sqlString = "UPDATE `musclegroups` SET ? WHERE `groupId` = ?";
-  db.query(sqlString, [musclegroups, groupId], (err, res) => {
+  db.query(sqlString, [payload, groupId], (err, res) => {
     if (err) {
       return callback(err);
     }
-    callback(null, { message: "Cập nhật musclegroups thành công" });
+    callback(null, {
+      affectedRows: res.affectedRows,
+      groupId: Number(groupId),
+      ...payload,
+    });
   });
 };
 
@@ -51,7 +76,10 @@ Musclegroups.delete = (groupId, callback) => {
     if (err) {
       return callback(err);
     }
-    callback(null, { message: "Xóa musclegroups thành công" });
+    callback(null, {
+      affectedRows: res.affectedRows,
+      message: "Xóa musclegroups thành công",
+    });
   });
 };
 
