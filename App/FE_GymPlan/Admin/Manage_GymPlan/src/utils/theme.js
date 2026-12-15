@@ -13,13 +13,31 @@ export const getStoredTheme = () => {
   }
 };
 
+const syncMetaTag = (name, content) => {
+  if (typeof document === "undefined" || !document.head) return;
+  let meta = document.head.querySelector(`meta[name="${name}"]`);
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.setAttribute("name", name);
+    document.head.appendChild(meta);
+  }
+  meta.setAttribute("content", content);
+};
+
 export const applyTheme = (nextTheme) => {
   const normalized = normalizeTheme(nextTheme);
   if (typeof document !== "undefined") {
     document.documentElement.setAttribute("data-theme", normalized);
+    document.documentElement.style.colorScheme =
+      normalized === "light" ? "only light" : "dark";
     if (document.body) {
       document.body.setAttribute("data-theme", normalized);
     }
+    syncMetaTag(
+      "color-scheme",
+      normalized === "light" ? "only light" : "dark",
+    );
+    syncMetaTag("darkreader-lock", "");
   }
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, normalized);

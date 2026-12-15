@@ -75,7 +75,7 @@
 }
 
 :root[data-theme="light"] {
-  color-scheme: light;
+  color-scheme: only light;
   --admin-color-scheme: light;
   --admin-bg: #f4f6f9;
   --admin-sidebar-bg: #ffffff;
@@ -360,7 +360,7 @@ body {
   gap: 8px;
 }
 
-.header-icon-btn {
+.admin-button.header-icon-btn {
   width: 38px;
   height: 38px;
   min-height: 38px;
@@ -370,7 +370,7 @@ body {
   color: var(--text-soft);
 }
 
-.header-icon-btn:enabled:hover {
+.admin-button.header-icon-btn:enabled:hover {
   background: var(--admin-surface-hover);
   border-color: var(--line);
   color: var(--text);
