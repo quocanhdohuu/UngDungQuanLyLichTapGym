@@ -9,18 +9,29 @@ const NAV_BACKGROUND = "#101416";
 
 const tabs = [
   {
-    label: "Trang chủ",
+    label: "Tập luyện",
     route: "/home",
-    icon: { ios: "house.fill", android: "home", web: "home" },
+    primary: true,
+    icon: {
+      ios: "dumbbell.fill",
+      android: "fitness_center",
+      web: "fitness_center",
+    },
   },
   {
-    label: "Lịch tập",
-    route: "/plans",
-    icon: { ios: "calendar", android: "calendar_month", web: "calendar_month" },
+    label: "Dinh dưỡng",
+    route: "/nutrition",
+    primary: false,
+    icon: {
+      ios: "fork.knife",
+      android: "restaurant",
+      web: "restaurant",
+    },
   },
   {
     label: "Thư viện",
-    route: "/exercises",
+    route: "/library",
+    primary: false,
     icon: {
       ios: "books.vertical.fill",
       android: "library_books",
@@ -28,18 +39,14 @@ const tabs = [
     },
   },
   {
-    label: "Tiến độ",
-    route: "/progress",
-    icon: {
-      ios: "chart.line.uptrend.xyaxis",
-      android: "trending_up",
-      web: "trending_up",
-    },
-  },
-  {
     label: "Cá nhân",
     route: "/profile",
-    icon: { ios: "person.fill", android: "person", web: "person" },
+    primary: false,
+    icon: {
+      ios: "person.fill",
+      android: "person",
+      web: "person",
+    },
   },
 ] as const;
 
@@ -55,8 +62,46 @@ export default function AppTabs() {
       <View style={styles.container}>
         {tabs.map((tab) => {
           const isActive = pathname === tab.route;
-          const color = isActive ? ACTIVE_COLOR : INACTIVE_COLOR;
 
+          if (tab.primary) {
+            const iconColor = isActive ? "#0D1508" : ACTIVE_COLOR;
+            const textColor = isActive ? "#0D1508" : ACTIVE_COLOR;
+            return (
+              <Pressable
+                key={tab.route}
+                accessibilityRole="tab"
+                accessibilityLabel={tab.label}
+                accessibilityState={{ selected: isActive }}
+                onPress={() => {
+                  if (isActive) return;
+                  router.replace(tab.route as Href);
+                }}
+                style={styles.primaryTabSlot}
+              >
+                <View
+                  style={[
+                    styles.primaryPill,
+                    isActive ? styles.primaryPillActive : styles.primaryPillIdle,
+                  ]}
+                >
+                  <SymbolView
+                    name={tab.icon}
+                    tintColor={iconColor}
+                    size={20}
+                    style={styles.icon}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.primaryLabel, { color: textColor }]}
+                  >
+                    {tab.label}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          }
+
+          const color = isActive ? ACTIVE_COLOR : INACTIVE_COLOR;
           return (
             <Pressable
               key={tab.route}
@@ -76,6 +121,7 @@ export default function AppTabs() {
                 style={styles.icon}
               />
               <Text
+                numberOfLines={1}
                 style={[
                   styles.label,
                   { color },
@@ -97,12 +143,47 @@ const styles = StyleSheet.create({
     backgroundColor: NAV_BACKGROUND,
   },
   container: {
-    height: 62,
+    height: 66,
     flexDirection: "row",
     alignItems: "center",
+    paddingHorizontal: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: "#303638",
     backgroundColor: NAV_BACKGROUND,
+  },
+  primaryTabSlot: {
+    flex: 1.25,
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+  },
+  primaryPill: {
+    width: "100%",
+    height: 48,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+    paddingHorizontal: 6,
+  },
+  primaryPillActive: {
+    backgroundColor: ACTIVE_COLOR,
+    shadowColor: ACTIVE_COLOR,
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+  primaryPillIdle: {
+    backgroundColor: "#162612",
+    borderWidth: 1,
+    borderColor: "#355C23",
+  },
+  primaryLabel: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: "900",
   },
   tab: {
     flex: 1,
@@ -116,11 +197,11 @@ const styles = StyleSheet.create({
     height: 21,
   },
   label: {
-    fontSize: 10,
-    lineHeight: 13,
-    fontWeight: "500",
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: "600",
   },
   activeLabel: {
-    fontWeight: "700",
+    fontWeight: "800",
   },
 });

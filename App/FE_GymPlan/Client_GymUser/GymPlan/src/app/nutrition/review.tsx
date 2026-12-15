@@ -217,7 +217,7 @@ export default function NutritionReviewScreen() {
       setIsSaving(false);
 
       if (Platform.OS === "web") {
-        router.replace("/nutrition/history" as any);
+        router.replace("/nutrition" as any);
         return;
       }
 
@@ -226,11 +226,11 @@ export default function NutritionReviewScreen() {
         `Đã nạp ${liveTotals.totalKcal} kcal vào nhật ký hôm nay.`,
         [
           {
-            text: "Xem lịch sử",
-            onPress: () => router.replace("/nutrition/history" as any),
+            text: "Xem nhật ký",
+            onPress: () => router.replace("/nutrition" as any),
           },
           {
-            text: "Về trang chủ",
+            text: "Về Tập luyện",
             onPress: () => router.replace("/home"),
           },
         ]
@@ -252,7 +252,7 @@ export default function NutritionReviewScreen() {
         {/* Header điều hướng */}
         <View style={styles.navBar}>
           <TouchableOpacity style={styles.navBtn} onPress={() => router.back()}>
-            <Text style={styles.navBtnText}>← Chụp lại</Text>
+            <Text style={styles.navBtnText}>{rawImageUri ? "← Chụp lại" : "← Quay lại"}</Text>
           </TouchableOpacity>
           <Text style={styles.navTitle}>Hiệu chỉnh khẩu phần</Text>
           <View style={{ width: 60 }} />
@@ -417,7 +417,7 @@ export default function NutritionReviewScreen() {
           disabled={isSaving || hasSaved}
         >
           {isSaving ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color="#0D1508" />
           ) : (
             <Text style={styles.saveButtonText}>
               {hasSaved ? "✓ Đã lưu vào nhật ký" : `✓ Chốt & Lưu bữa ăn (${liveTotals.totalKcal} kcal)`}
@@ -439,7 +439,7 @@ export default function NutritionReviewScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#121212",
+    backgroundColor: "#0D1112",
   },
   container: {
     paddingHorizontal: 16,
@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   navBtn: {
-    backgroundColor: "#1E1E1E",
+    backgroundColor: "#1B1F20",
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -469,12 +469,14 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   topCard: {
-    backgroundColor: "#1E1E1E",
+    backgroundColor: "#1B1F20",
     borderRadius: 16,
     padding: 12,
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#2A3133",
   },
   mealThumb: {
     width: 74,
@@ -504,7 +506,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#2C2C2E",
   },
   typePillActive: {
-    backgroundColor: "#FF5722",
+    backgroundColor: "#8CFF2E",
   },
   typeText: {
     color: "#AAAAAA",
@@ -512,10 +514,11 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   typeTextActive: {
-    color: "#FFFFFF",
+    color: "#0D1508",
+    fontWeight: "800",
   },
   macroBanner: {
-    backgroundColor: "#1A1A1A",
+    backgroundColor: "#171C1E",
     borderRadius: 16,
     padding: 16,
     flexDirection: "row",
@@ -523,7 +526,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: "#2E2E2E",
+    borderColor: "#2A3133",
   },
   calorieBox: {
     alignItems: "center",
@@ -532,7 +535,7 @@ const styles = StyleSheet.create({
     borderRightColor: "#333",
   },
   calorieValue: {
-    color: "#FF5722",
+    color: "#FF6D35",
     fontSize: 28,
     fontWeight: "800",
   },
@@ -573,25 +576,25 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   addBtn: {
-    backgroundColor: "rgba(255, 87, 34, 0.15)",
+    backgroundColor: "rgba(140, 255, 46, 0.14)",
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "rgba(255, 87, 34, 0.4)",
+    borderColor: "rgba(140, 255, 46, 0.4)",
   },
   addBtnText: {
-    color: "#FF5722",
+    color: "#8CFF2E",
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "800",
   },
   itemCard: {
-    backgroundColor: "#1E1E1E",
+    backgroundColor: "#1B1F20",
     borderRadius: 14,
     padding: 14,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#2A2A2A",
+    borderColor: "#2A3133",
   },
   itemTopRow: {
     flexDirection: "row",
@@ -676,9 +679,11 @@ const styles = StyleSheet.create({
   },
   noteBox: {
     marginTop: 8,
-    backgroundColor: "#1E1E1E",
+    backgroundColor: "#1B1F20",
     borderRadius: 12,
     padding: 12,
+    borderWidth: 1,
+    borderColor: "#2A3133",
   },
   noteLabel: {
     color: "#888",
@@ -694,24 +699,24 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: "#181818",
+    backgroundColor: "#101416",
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: Platform.OS === "ios" ? 34 : 16,
     borderTopWidth: 1,
-    borderTopColor: "#2A2A2A",
+    borderTopColor: "#2A3133",
   },
   saveButton: {
-    backgroundColor: "#FF5722",
+    backgroundColor: "#8CFF2E",
     borderRadius: 14,
     paddingVertical: 15,
     alignItems: "center",
     justifyContent: "center",
   },
   saveButtonText: {
-    color: "#FFFFFF",
+    color: "#0D1508",
     fontSize: 16,
-    fontWeight: "700",
+    fontWeight: "900",
   },
   buttonDisabled: {
     opacity: 0.6,

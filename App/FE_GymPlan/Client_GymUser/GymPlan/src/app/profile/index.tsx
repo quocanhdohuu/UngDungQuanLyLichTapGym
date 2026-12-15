@@ -5,6 +5,7 @@ import { useApiData } from "@/hooks/use-api-data";
 import { apiRequest } from "@/services/api";
 import {
   formatDate,
+  formatNumber,
   levelLabel,
   Profile,
   ProfileUpdate,
@@ -28,10 +29,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 const colors = {
   background: "#0D1112",
   card: "#1B1F20",
-  surface: "#272B2D",
-  soft: "#303436",
+  surface: "#222729",
+  soft: "#2C3235",
+  line: "#2A3133",
   text: "#ECEFEC",
-  muted: "#BBC2B8",
+  muted: "#A6B0A9",
   dim: "#7C857C",
   green: "#8CFF2E",
   greenDark: "#21451E",
@@ -121,52 +123,47 @@ function OptionRow({
   );
 }
 
-function AccountRow({
+function MenuRow({
   icon,
   title,
   detail,
-  toggle,
+  accent,
   danger,
   onPress,
 }: {
   icon: string;
   title: string;
   detail?: string;
-  toggle?: boolean;
+  accent?: boolean;
   danger?: boolean;
   onPress?: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} style={styles.accountRow}>
-      <View style={[styles.accountIcon, danger && styles.dangerIcon]}>
-        <Text style={[styles.accountIconText, danger && styles.dangerText]}>
+    <Pressable onPress={onPress} style={styles.menuRow}>
+      <View
+        style={[
+          styles.menuIconBox,
+          accent && styles.accentIconBox,
+          danger && styles.dangerIconBox,
+        ]}
+      >
+        <Text
+          style={[
+            styles.menuIconText,
+            accent && { color: colors.green },
+            danger && styles.dangerText,
+          ]}
+        >
           {icon}
         </Text>
       </View>
-      <View style={styles.accountCopy}>
-        <Text style={[styles.accountTitle, danger && styles.dangerText]}>
+      <View style={styles.menuCopy}>
+        <Text style={[styles.menuTitle, danger && styles.dangerText]}>
           {title}
         </Text>
-        {detail && (
-          <Text
-            style={[
-              styles.accountDetail,
-              detail === "Đang kích hoạt" && styles.activeDetail,
-            ]}
-          >
-            {detail}
-          </Text>
-        )}
+        {detail && <Text style={styles.menuDetail}>{detail}</Text>}
       </View>
-      {toggle ? (
-        <View style={styles.toggle}>
-          <View style={styles.toggleKnob} />
-        </View>
-      ) : (
-        <Text style={[styles.accountArrow, danger && styles.dangerText]}>
-          ›
-        </Text>
-      )}
+      <Text style={[styles.menuArrow, danger && styles.dangerText]}>›</Text>
     </Pressable>
   );
 }
@@ -174,8 +171,20 @@ function AccountRow({
 export default function ProfileScreen() {
   const [changingPassword, setChangingPassword] = useState(false);
   const [viewingHistory, setViewingHistory] = useState(false);
-  const state = useApiData(userApi.profile);
-  const profile = state.data;
+
+  const state = useApiData(async (signal) => {
+    const [profile, activePlan, summary] = await Promise.all([
+      userApi.profile(signal),
+      userApi.activePlan(signal).catch(() => null),
+      userApi.progressSummary(signal).catch(() => null),
+    ]);
+    return { profile, activePlan, summary };
+  });
+
+  const profile = state.data?.profile;
+  const activePlan = state.data?.activePlan;
+  const summary = state.data?.summary;
+
   const [fullName, setFullName] = useState("");
   const [gender, setGender] = useState<Profile["gender"]>(null);
   const [height, setHeight] = useState("");
@@ -187,6 +196,7 @@ export default function ProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+
   useEffect(() => {
     if (!profile) return;
     setFullName(profile.fullName);
@@ -274,39 +284,41 @@ export default function ProfileScreen() {
       >
         <SharedHeader
           title="Cá Nhân"
-          parentHorizontalPadding={34}
-          parentTopPadding={13}
+          parentHorizontalPadding={16}
+          parentTopPadding={12}
         />
 
         <DataState {...state} retry={state.refresh} />
         <DataState loading={false} error={saveError} retry={save} />
         {saved && (
-          <Text style={styles.updated}>
+          <Text style={styles.savedNotice}>
             Đã lưu thay đổi{state.error ? "; vui lòng thử tải lại hồ sơ" : ""}.
           </Text>
         )}
+
         {profile && (
           <View pointerEvents={saving ? "none" : "auto"}>
+            {/* THÔNG TIN HỒ SƠ */}
             <View style={styles.profileCard}>
               <View style={styles.largeAvatar}>
                 <Text style={styles.largeAvatarText}>
                   {initials(profile.fullName)}
                 </Text>
                 <View style={styles.camera}>
-                  <Text style={styles.cameraText}>▣</Text>
+                  <Text style={styles.cameraText}>✓</Text>
                 </View>
               </View>
               <View style={styles.profileCopy}>
-                <View style={styles.nameRow}>
-                  <TextInput
-                    accessibilityLabel="Họ tên"
-                    value={fullName}
-                    onChangeText={setFullName}
-                    maxLength={100}
-                    style={styles.profileName}
-                  />
-                </View>
-                <Text style={styles.email}>{profile.email}</Text>
+                <TextInput
+                  accessibilityLabel="Họ tên"
+                  value={fullName}
+                  onChangeText={setFullName}
+                  maxLength={100}
+                  style={styles.profileName}
+                />
+                <Text numberOfLines={1} style={styles.email}>
+                  {profile.email}
+                </Text>
                 <Pressable
                   accessibilityLabel="Thay đổi giới tính"
                   onPress={() =>
@@ -319,20 +331,57 @@ export default function ProfileScreen() {
                     )
                   }
                 >
-                  <Text style={styles.proBadge}>
+                  <Text style={styles.genderBadge}>
                     {gender === "MALE"
-                      ? "Nam"
+                      ? "Giới tính: Nam"
                       : gender === "FEMALE"
-                        ? "Nữ"
+                        ? "Giới tính: Nữ"
                         : gender === "OTHER"
-                          ? "Khác"
+                          ? "Giới tính: Khác"
                           : "Chưa có giới tính"}
                   </Text>
                 </Pressable>
               </View>
             </View>
 
-            <View style={styles.bodyCard}>
+            {/* LỊCH TẬP & TIẾN ĐỘ (chuyển từ Nav Footer vào Cá nhân) */}
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionCardHeader}>
+                <Text style={styles.sectionCardIcon}>🏋️</Text>
+                <Text style={styles.sectionCardTitle}>Lịch tập &amp; Tiến độ</Text>
+              </View>
+              <MenuRow
+                icon="📅"
+                accent
+                title="Lịch tập của tôi"
+                detail={
+                  activePlan
+                    ? `${activePlan.title} • ${activePlan.completedThisWeek ?? 0}/${activePlan.totalDays} buổi tuần này`
+                    : "Chưa có lịch tập đang kích hoạt • Xem gợi ý"
+                }
+                onPress={() => router.push("/plans")}
+              />
+              <MenuRow
+                icon="📈"
+                accent
+                title="Tiến độ tập luyện"
+                detail={
+                  summary
+                    ? `${summary.totalSessions} buổi • ${formatNumber(summary.totalVolumeTon)} tấn • Chuỗi ${summary.currentStreak} ngày`
+                    : "Thống kê buổi tập, khối lượng và Personal Record"
+                }
+                onPress={() => router.push("/progress")}
+              />
+              <MenuRow
+                icon="◷"
+                title="Lịch sử tập luyện"
+                detail="Xem chi tiết các buổi tập đã hoàn thành"
+                onPress={() => router.push("/history")}
+              />
+            </View>
+
+            {/* THÔNG TIN THỂ TRẠNG */}
+            <View style={styles.sectionCard}>
               <View style={styles.cardTitleRow}>
                 <Pressable
                   accessibilityRole="button"
@@ -340,15 +389,15 @@ export default function ProfileScreen() {
                   onPress={() => setViewingHistory(true)}
                   style={styles.cardTitleGroup}
                 >
-                <Text style={styles.cardTitleIcon}>▣</Text>
-                <View>
-                  <Text style={styles.cardTitle}>Thông tin thể trạng</Text>
-                  <Text style={styles.updated}>
-                    {profile.bodyMetricUpdatedAt
-                      ? formatDate(profile.bodyMetricUpdatedAt)
-                      : "Chưa có chỉ số"}
-                  </Text>
-                </View>
+                  <Text style={styles.cardTitleIcon}>▣</Text>
+                  <View>
+                    <Text style={styles.cardTitle}>Thông tin thể trạng</Text>
+                    <Text style={styles.updated}>
+                      {profile.bodyMetricUpdatedAt
+                        ? `Cập nhật: ${formatDate(profile.bodyMetricUpdatedAt)}`
+                        : "Chưa có chỉ số"}
+                    </Text>
+                  </View>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
@@ -359,6 +408,7 @@ export default function ProfileScreen() {
                   <Text style={styles.detailLinkText}>Chi tiết ›</Text>
                 </Pressable>
               </View>
+
               <View style={styles.measureRow}>
                 <View style={styles.measure}>
                   <Text style={styles.measureLabel}>Chiều cao</Text>
@@ -369,6 +419,7 @@ export default function ProfileScreen() {
                   <Stepper value={weight} unit="kg" onChange={setWeight} />
                 </View>
               </View>
+
               <OptionRow
                 title="TRÌNH ĐỘ LUYỆN TẬP"
                 options={["Beginner", "Intermediate", "Advanced"]}
@@ -416,17 +467,18 @@ export default function ProfileScreen() {
           </View>
         )}
 
-        <View style={styles.accountCard}>
-          <View style={styles.accountHeader}>
-            <Text style={styles.accountHeaderIcon}>☷</Text>
-            <Text style={styles.accountHeaderTitle}>Cài đặt tài khoản</Text>
+        {/* CÀI ĐẶT TÀI KHOẢN */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionCardHeader}>
+            <Text style={styles.sectionCardIcon}>⚙️</Text>
+            <Text style={styles.sectionCardTitle}>Cài đặt tài khoản</Text>
           </View>
-          <AccountRow
-            icon="▣"
+          <MenuRow
+            icon="🔒"
             title="Đổi mật khẩu & Bảo mật"
             onPress={() => setChangingPassword(true)}
           />
-          <AccountRow
+          <MenuRow
             icon="⇥"
             title={loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
             danger
@@ -434,6 +486,7 @@ export default function ProfileScreen() {
           />
         </View>
       </ScrollView>
+
       <ChangePassword
         visible={changingPassword}
         onClose={() => setChangingPassword(false)}
@@ -448,239 +501,188 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: 34, paddingTop: 13, paddingBottom: 105 },
-  header: {
-    height: 58,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 39,
-  },
-  brandRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  logo: { width: 39, height: 39 },
-  brand: {
+  content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 96 },
+  savedNotice: {
     color: colors.green,
     fontSize: 13,
-    fontWeight: "900",
-    letterSpacing: 0.5,
+    fontWeight: "700",
+    marginBottom: 10,
   },
-  pageTitle: {
-    color: colors.text,
-    fontSize: 23,
-    fontWeight: "900",
-    marginTop: 1,
-  },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 22 },
-  notification: { position: "relative", padding: 4 },
-  notificationDot: {
-    position: "absolute",
-    width: 8,
-    height: 8,
-    borderRadius: 5,
-    backgroundColor: colors.green,
-    top: 1,
-    right: 0,
-  },
-  smallAvatar: {
-    width: 35,
-    height: 35,
-    borderRadius: 18,
-    backgroundColor: "#38443E",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: { color: colors.text, fontSize: 9, fontWeight: "900" },
   profileCard: {
-    minHeight: 147,
     borderRadius: 15,
     backgroundColor: colors.card,
-    padding: 25,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 16,
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 25,
+    marginBottom: 16,
   },
   largeAvatar: {
-    width: 91,
-    height: 91,
-    borderRadius: 47,
-    backgroundColor: "#35453F",
-    borderWidth: 6,
-    borderColor: "#303838",
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: "#293831",
+    borderWidth: 3,
+    borderColor: "#364A3E",
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
   },
-  largeAvatarText: { color: colors.text, fontSize: 25, fontWeight: "900" },
+  largeAvatarText: { color: colors.text, fontSize: 21, fontWeight: "900" },
   camera: {
     position: "absolute",
-    right: -5,
+    right: -2,
     bottom: -2,
-    width: 35,
-    height: 35,
-    borderRadius: 18,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     backgroundColor: colors.green,
     alignItems: "center",
     justifyContent: "center",
   },
-  cameraText: { color: "#13200E", fontSize: 18 },
-  profileCopy: { flex: 1, marginLeft: 19, minWidth: 0 },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  profileName: { color: colors.text, fontSize: 18, fontWeight: "900" },
-  vip: {
-    color: "#3A2007",
-    backgroundColor: colors.orange,
-    borderRadius: 13,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    fontSize: 15,
-    fontWeight: "900",
-  },
-  email: { color: colors.muted, fontSize: 15, marginTop: 7 },
-  proBadge: {
+  cameraText: { color: "#13200E", fontSize: 12, fontWeight: "900" },
+  profileCopy: { flex: 1, marginLeft: 14, minWidth: 0 },
+  profileName: { color: colors.text, fontSize: 17, fontWeight: "900", paddingVertical: 0 },
+  email: { color: colors.muted, fontSize: 13, marginTop: 4 },
+  genderBadge: {
     color: colors.green,
-    backgroundColor: "#202526",
+    backgroundColor: colors.surface,
     alignSelf: "flex-start",
-    borderRadius: 5,
-    paddingHorizontal: 7,
-    paddingVertical: 5,
-    fontSize: 13,
+    borderRadius: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    fontSize: 11,
     fontWeight: "800",
-    marginTop: 14,
+    marginTop: 8,
   },
-  bodyCard: {
+
+  sectionCard: {
     borderRadius: 15,
     backgroundColor: colors.card,
-    padding: 19,
-    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 15,
+    marginBottom: 16,
   },
+  sectionCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 8,
+  },
+  sectionCardIcon: { fontSize: 16 },
+  sectionCardTitle: { color: colors.text, fontSize: 16, fontWeight: "900" },
+
+  menuRow: {
+    minHeight: 58,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+  },
+  menuIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  accentIconBox: {
+    backgroundColor: "#172914",
+    borderWidth: 1,
+    borderColor: "#2C4B24",
+  },
+  dangerIconBox: { backgroundColor: "#3D1F21" },
+  menuIconText: { color: colors.text, fontSize: 17 },
+  menuCopy: { flex: 1, minWidth: 0 },
+  menuTitle: { color: colors.text, fontSize: 14, fontWeight: "800" },
+  menuDetail: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  menuArrow: { color: colors.muted, fontSize: 22, fontWeight: "700" },
+  dangerText: { color: colors.red },
+
   cardTitleRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 20,
+    marginBottom: 14,
   },
-  cardTitleGroup: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 },
-  cardTitleIcon: { color: colors.green, fontSize: 20 },
-  cardTitle: { color: colors.text, fontSize: 21, fontWeight: "900" },
-  updated: { color: colors.muted, fontSize: 13 },
+  cardTitleGroup: { flexDirection: "row", alignItems: "center", gap: 9, flexShrink: 1 },
+  cardTitleIcon: { color: colors.green, fontSize: 17 },
+  cardTitle: { color: colors.text, fontSize: 16, fontWeight: "900" },
+  updated: { color: colors.muted, fontSize: 11, marginTop: 2 },
   detailLink: {
-    paddingVertical: 5,
-    paddingHorizontal: 9,
-    borderRadius: 7,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
     backgroundColor: colors.surface,
   },
   detailLinkText: {
     color: colors.green,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "800",
   },
-  measureRow: { flexDirection: "row", gap: 14, marginBottom: 20 },
+  measureRow: { flexDirection: "row", gap: 10, marginBottom: 14 },
   measure: {
     flex: 1,
     backgroundColor: colors.surface,
-    borderRadius: 10,
-    padding: 14,
+    borderRadius: 11,
+    padding: 11,
   },
-  measureLabel: { color: colors.muted, fontSize: 15, marginBottom: 10 },
+  measureLabel: { color: colors.muted, fontSize: 12, marginBottom: 8, fontWeight: "700" },
   stepper: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
   stepButton: {
-    width: 39,
-    height: 39,
-    borderRadius: 9,
+    width: 32,
+    height: 32,
+    borderRadius: 8,
     backgroundColor: colors.soft,
     alignItems: "center",
     justifyContent: "center",
   },
-  stepText: { color: colors.text, fontSize: 24, lineHeight: 26 },
-  stepValue: { color: colors.text, fontSize: 15, fontWeight: "900" },
-  stepUnit: { fontSize: 16, fontWeight: "800" },
-  optionSection: { marginBottom: 18 },
+  stepText: { color: colors.text, fontSize: 18, lineHeight: 20 },
+  stepValue: { color: colors.text, fontSize: 14, fontWeight: "900" },
+  stepUnit: { fontSize: 13, fontWeight: "700", color: colors.muted },
+  optionSection: { marginBottom: 14 },
   optionTitle: {
     color: colors.muted,
-    fontSize: 15,
+    fontSize: 11,
     fontWeight: "900",
-    letterSpacing: 0.2,
-    marginBottom: 10,
+    letterSpacing: 0.4,
+    marginBottom: 8,
   },
-  optionRow: { flexDirection: "row", gap: 9 },
+  optionRow: { flexDirection: "row", gap: 7, flexWrap: "wrap" },
   option: {
     flex: 1,
-    minHeight: 38,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 4,
-  },
-  optionActive: { backgroundColor: colors.green },
-  optionText: {
-    color: colors.muted,
-    fontSize: 13,
-    fontWeight: "900",
-    textAlign: "center",
-  },
-  optionTextActive: { color: "#203012" },
-  saveButton: {
-    height: 58,
-    borderRadius: 15,
-    backgroundColor: colors.green,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 24,
-    shadowColor: colors.green,
-    shadowOpacity: 0.25,
-    shadowRadius: 9,
-    elevation: 4,
-  },
-  saveText: { color: "#18300D", fontSize: 19, fontWeight: "900" },
-  accountCard: { borderRadius: 15, backgroundColor: colors.card, padding: 19 },
-  accountHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 15,
-  },
-  accountHeaderIcon: { color: colors.muted, fontSize: 23 },
-  accountHeaderTitle: { color: colors.text, fontSize: 22, fontWeight: "900" },
-  accountRow: {
-    minHeight: 70,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-  },
-  accountIcon: {
-    width: 44,
-    height: 44,
+    minWidth: 72,
+    minHeight: 36,
     borderRadius: 9,
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 6,
   },
-  accountIconText: { color: colors.text, fontSize: 21 },
-  accountCopy: { flex: 1, minWidth: 0 },
-  accountTitle: { color: colors.text, fontSize: 16, fontWeight: "700" },
-  accountDetail: { color: colors.muted, fontSize: 14, marginTop: 3 },
-  activeDetail: { color: colors.green },
-  accountArrow: { color: colors.muted, fontSize: 28 },
-  dangerIcon: { backgroundColor: "#402021" },
-  dangerText: { color: colors.red },
-  toggle: {
-    width: 51,
-    height: 29,
-    borderRadius: 16,
-    backgroundColor: "#0C0F10",
-    justifyContent: "center",
-    paddingHorizontal: 4,
+  optionActive: { backgroundColor: colors.green },
+  optionText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "800",
+    textAlign: "center",
   },
-  toggleKnob: {
-    width: 22,
-    height: 22,
-    borderRadius: 12,
+  optionTextActive: { color: "#15230C", fontWeight: "900" },
+  saveButton: {
+    height: 48,
+    borderRadius: 13,
     backgroundColor: colors.green,
-    alignSelf: "flex-end",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
   },
+  saveText: { color: "#12210A", fontSize: 14, fontWeight: "900" },
 });

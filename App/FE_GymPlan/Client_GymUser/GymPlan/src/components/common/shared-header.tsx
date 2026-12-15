@@ -6,6 +6,7 @@ const colors = {
   muted: "#B8C0B7",
   text: "#ECEFEC",
   green: "#8CFF2E",
+  surfaceSoft: "#202628",
 };
 
 type SharedHeaderProps = {
@@ -14,6 +15,7 @@ type SharedHeaderProps = {
   parentTopPadding: number;
   showNotificationDot?: boolean;
   onAvatarPress?: () => void;
+  onBack?: () => void;
 };
 
 export function SharedHeader({
@@ -22,6 +24,7 @@ export function SharedHeader({
   parentTopPadding,
   showNotificationDot = true,
   onAvatarPress,
+  onBack,
 }: SharedHeaderProps) {
   const session = useAuthSession();
   return (
@@ -35,11 +38,23 @@ export function SharedHeader({
       ]}
     >
       <View style={styles.brandRow}>
-        <Image
-          source={require("../../components/image/logo.png")}
-          style={styles.logo}
-          resizeMode="contain"
-        />
+        {onBack ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quay lại"
+            onPress={onBack}
+            style={styles.backBtn}
+            hitSlop={8}
+          >
+            <Text style={styles.backIcon}>‹</Text>
+          </Pressable>
+        ) : (
+          <Image
+            source={require("../../components/image/logo.png")}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+        )}
         <View>
           <Text style={styles.brand}>GYMFORLIFE</Text>
           <Text style={styles.pageTitle}>{title}</Text>
@@ -92,34 +107,51 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 17,
-    marginBottom: 39,
+    paddingHorizontal: 16,
+    marginBottom: 20,
   },
   brandRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: colors.surfaceSoft,
+    borderWidth: 1,
+    borderColor: "#30383A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  backIcon: {
+    color: colors.green,
+    fontSize: 24,
+    fontWeight: "800",
+    lineHeight: 26,
+    marginTop: -2,
+  },
   logo: {
-    width: 39,
-    height: 39,
+    width: 38,
+    height: 38,
   },
   brand: {
     color: colors.green,
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: "900",
-    letterSpacing: 0.5,
+    letterSpacing: 0.7,
   },
   pageTitle: {
     color: colors.text,
-    fontSize: 23,
+    fontSize: 21,
     fontWeight: "900",
     marginTop: 1,
   },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 22,
+    gap: 16,
   },
   notification: {
     position: "relative",
@@ -135,9 +167,9 @@ const styles = StyleSheet.create({
     right: 0,
   },
   avatar: {
-    width: 37,
-    height: 37,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: "#29332D",
     alignItems: "center",
     justifyContent: "center",

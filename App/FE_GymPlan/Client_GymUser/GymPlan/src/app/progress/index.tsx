@@ -120,7 +120,13 @@ export default function ProgressScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
       >
-        <SharedHeader title="Tiến Trình" parentHorizontalPadding={17} parentTopPadding={9} />
+        <SharedHeader
+          title="Tiến Trình"
+          parentHorizontalPadding={17}
+          parentTopPadding={9}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
+          onAvatarPress={() => router.replace("/profile")}
+        />
         <DataState {...overview} retry={overview.refresh} empty={!!overview.data && !overview.data.summary?.totalSessions && "Chưa có dữ liệu tiến trình"} />
         {overview.data && <OverviewCard summary={overview.data.summary} />}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>

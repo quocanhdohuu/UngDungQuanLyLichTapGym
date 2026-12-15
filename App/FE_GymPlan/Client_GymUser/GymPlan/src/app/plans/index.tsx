@@ -82,6 +82,8 @@ export default function PlansScreen() {
           title="Lịch Tập"
           parentHorizontalPadding={23}
           parentTopPadding={13}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
+          onAvatarPress={() => router.replace("/profile")}
         />
 
         <DataState

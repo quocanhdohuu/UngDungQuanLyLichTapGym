@@ -203,7 +203,7 @@ export default function NutritionCameraScreen() {
         {/* Loading Overlay khi AI đang xử lý */}
         {isAnalyzing && (
           <View style={styles.loadingOverlay}>
-            <ActivityIndicator size="large" color="#FF5722" />
+            <ActivityIndicator size="large" color="#8CFF2E" />
             <Text style={styles.loadingTitle}>Đang phân tích suất ăn</Text>
             <Text style={styles.loadingSubtitle}>{statusMessage}</Text>
           </View>
@@ -244,7 +244,7 @@ export default function NutritionCameraScreen() {
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    backgroundColor: "#121212",
+    backgroundColor: "#0D1112",
     paddingHorizontal: 16,
     paddingTop: Platform.OS === "ios" ? 54 : 32,
     paddingBottom: 40,
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
   backButton: {
     paddingVertical: 8,
     paddingHorizontal: 12,
-    backgroundColor: "#1E1E1E",
+    backgroundColor: "#1B1F20",
     borderRadius: 8,
   },
   backButtonText: {
@@ -277,12 +277,12 @@ const styles = StyleSheet.create({
     width: "100%",
     aspectRatio: 1,
     maxWidth: 360,
-    backgroundColor: "#1A1A1A",
+    backgroundColor: "#171C1E",
     borderRadius: 24,
     overflow: "hidden",
     position: "relative",
     borderWidth: 1,
-    borderColor: "#333333",
+    borderColor: "#2A3133",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 20,
@@ -298,11 +298,11 @@ const styles = StyleSheet.create({
     height: "72%",
     borderRadius: 999,
     borderWidth: 2,
-    borderColor: "rgba(255, 87, 34, 0.6)",
+    borderColor: "rgba(140, 255, 46, 0.55)",
     borderStyle: "dashed",
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "rgba(255, 87, 34, 0.05)",
+    backgroundColor: "rgba(140, 255, 46, 0.05)",
   },
   plateIcon: {
     fontSize: 40,
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: 28,
     height: 28,
-    borderColor: "#FF5722",
+    borderColor: "#8CFF2E",
   },
   topLeft: {
     top: 20,
@@ -373,15 +373,15 @@ const styles = StyleSheet.create({
   tipsBox: {
     width: "100%",
     maxWidth: 360,
-    backgroundColor: "#1E1E1E",
+    backgroundColor: "#1B1F20",
     padding: 14,
     borderRadius: 14,
     marginBottom: 24,
     borderLeftWidth: 3,
-    borderLeftColor: "#FF5722",
+    borderLeftColor: "#8CFF2E",
   },
   tipsTitle: {
-    color: "#FF9800",
+    color: "#8CFF2E",
     fontSize: 13,
     fontWeight: "700",
     marginBottom: 6,
@@ -401,10 +401,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FF5722",
+    backgroundColor: "#8CFF2E",
     paddingVertical: 15,
     borderRadius: 14,
-    shadowColor: "#FF5722",
+    shadowColor: "#8CFF2E",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -415,18 +415,18 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   primaryButtonText: {
-    color: "#FFFFFF",
+    color: "#0D1508",
     fontSize: 16,
-    fontWeight: "700",
+    fontWeight: "800",
   },
   secondaryButton: {
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#252525",
+    backgroundColor: "#1B1F20",
     paddingVertical: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#3A3A3A",
+    borderColor: "#2A3133",
   },
   secondaryButtonText: {
     color: "#E0E0E0",

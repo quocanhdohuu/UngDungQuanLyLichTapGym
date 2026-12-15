@@ -151,7 +151,7 @@ export function IngredientSearchModal({ visible, onClose, onSelect }: Props) {
           {/* Danh sách kết quả */}
           {loading ? (
             <View style={styles.loadingBox}>
-              <ActivityIndicator color="#FF5722" />
+              <ActivityIndicator color="#8CFF2E" />
               <Text style={styles.loadingText}>Đang tra cứu danh mục...</Text>
             </View>
           ) : (
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheetContainer: {
-    backgroundColor: "#1C1C1E",
+    backgroundColor: "#1B1F20",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: "85%",
@@ -205,6 +205,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 18,
     paddingBottom: 24,
+    borderTopWidth: 1,
+    borderTopColor: "#2A3133",
   },
   header: {
     flexDirection: "row",
@@ -264,7 +266,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   catPillActive: {
-    backgroundColor: "#FF5722",
+    backgroundColor: "#8CFF2E",
   },
   catText: {
     color: "#AAAAAA",
@@ -272,19 +274,19 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   catTextActive: {
-    color: "#FFFFFF",
-    fontWeight: "700",
+    color: "#0D1508",
+    fontWeight: "800",
   },
   listContent: {
     paddingBottom: 20,
   },
   itemCard: {
-    backgroundColor: "#252528",
+    backgroundColor: "#202628",
     padding: 14,
     borderRadius: 12,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: "#333336",
+    borderColor: "#2A3133",
   },
   itemHeader: {
     flexDirection: "row",

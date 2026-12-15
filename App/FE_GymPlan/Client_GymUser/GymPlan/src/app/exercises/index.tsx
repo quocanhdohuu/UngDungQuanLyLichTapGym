@@ -164,12 +164,14 @@ export default function ExercisesScreen() {
         contentContainerStyle={styles.content}
       >
         <SharedHeader
-          title="Thư Viện"
+          title="Các Bài Tập"
+          onBack={() => (router.canGoBack() ? router.back() : router.replace("/library" as any))}
+          onAvatarPress={() => router.replace("/profile")}
           parentHorizontalPadding={12}
           parentTopPadding={9}
         />
-        <Text style={styles.eyebrow}>KHÁM PHÁ &amp; XÂY DỰNG SỨC MẠNH</Text>
-        <Text style={styles.heading}>THƯ VIỆN</Text>
+        <Text style={styles.eyebrow}>THƯ VIỆN ĐỘNG TÁC &amp; KỸ THUẬT</Text>
+        <Text style={styles.heading}>CÁC BÀI TẬP</Text>
         <Text style={styles.intro}>
           {state.data
             ? `${exercises.length} bài tập trong thư viện`

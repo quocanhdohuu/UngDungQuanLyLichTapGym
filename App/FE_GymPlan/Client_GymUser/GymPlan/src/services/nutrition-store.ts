@@ -10,7 +10,10 @@ let currentStore: ScanStore = {
   imageUri: null,
 };
 
-export const setNutritionScanResult = (result: AnalyzeImageResponse, uri: string) => {
+export const setNutritionScanResult = (
+  result: AnalyzeImageResponse,
+  uri: string | null = null
+) => {
   currentStore = {
     analysis: result,
     imageUri: uri,

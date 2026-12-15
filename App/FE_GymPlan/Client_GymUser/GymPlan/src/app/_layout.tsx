@@ -81,6 +81,14 @@ export default function TabLayout() {
         </Stack.Protected>
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="home/index" />
+          <Stack.Screen name="nutrition/index" />
+          <Stack.Screen name="nutrition/history" />
+          <Stack.Screen name="nutrition/camera" />
+          <Stack.Screen name="nutrition/review" />
+          <Stack.Screen name="library/index" />
+          <Stack.Screen name="library/nutrition-guide" />
+          <Stack.Screen name="library/ingredients" />
+          <Stack.Screen name="library/notes" />
           <Stack.Screen name="plans/index" />
           <Stack.Screen name="plans/create" />
           <Stack.Screen name="plans/[id]" />
