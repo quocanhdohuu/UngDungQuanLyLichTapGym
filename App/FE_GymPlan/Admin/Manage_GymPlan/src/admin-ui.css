@@ -467,6 +467,12 @@
   background: var(--panel);
 }
 
+:root[data-theme="light"] .admin-card,
+:root[data-theme="light"] .admin-filter-bar,
+:root[data-theme="light"] .settings-save-bar {
+  box-shadow: 0 1px 3px var(--admin-shadow);
+}
+
 .admin-card--flush {
   padding: 0;
 }

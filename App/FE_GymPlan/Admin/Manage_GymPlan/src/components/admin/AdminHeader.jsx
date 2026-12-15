@@ -47,7 +47,7 @@ const AdminHeader = ({ pageLabel }) => {
           title={isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
         >
           <AdminIcon name={isDark ? "sun" : "moon"} />
-          <span>{isDark ? "Sáng" : "Tối"}</span>
+          <span>{isDark ? "Giao diện sáng" : "Giao diện tối"}</span>
         </button>
 
         <button

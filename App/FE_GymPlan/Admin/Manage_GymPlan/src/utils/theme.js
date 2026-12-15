@@ -17,6 +17,9 @@ export const applyTheme = (nextTheme) => {
   const normalized = normalizeTheme(nextTheme);
   if (typeof document !== "undefined") {
     document.documentElement.setAttribute("data-theme", normalized);
+    if (document.body) {
+      document.body.setAttribute("data-theme", normalized);
+    }
   }
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, normalized);

@@ -12,6 +12,8 @@
   -moz-osx-font-smoothing: grayscale;
   --admin-bg: #0d1316;
   --admin-sidebar-bg: #0d1519;
+  --admin-sidebar-danger: #ffb7b7;
+  --admin-nav-active-border: rgba(136, 247, 174, 0.22);
   --admin-backdrop: rgba(3, 8, 9, 0.72);
   --admin-on-primary: #071812;
   --admin-surface-hover: #253239;
@@ -74,33 +76,50 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --admin-color-scheme: light;
-  --admin-bg: #f3f6f8;
+  --admin-bg: #f8fafc;
   --admin-sidebar-bg: #ffffff;
-  --admin-backdrop: rgba(15, 23, 42, 0.45);
+  --admin-sidebar-danger: #d93838;
+  --admin-nav-active-border: rgba(16, 158, 88, 0.28);
+  --admin-backdrop: rgba(15, 23, 42, 0.42);
   --admin-on-primary: #ffffff;
-  --admin-surface-hover: #eaf0f4;
-  --admin-border-hover: rgba(16, 158, 88, 0.4);
-  --admin-primary-soft: rgba(16, 158, 88, 0.12);
-  --admin-danger-soft: rgba(217, 56, 56, 0.12);
+  --admin-surface-hover: #f1f5f9;
+  --admin-border-hover: rgba(16, 158, 88, 0.42);
+  --admin-primary-soft: rgba(16, 158, 88, 0.1);
+  --admin-danger-soft: rgba(217, 56, 56, 0.1);
   --admin-warning-soft: rgba(201, 122, 8, 0.12);
   --admin-info: #0284c7;
   --admin-purple: #7c3aed;
-  --admin-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23435560' stroke-width='1.8'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --admin-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='1.8'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --admin-surface: #ffffff;
-  --admin-surface-strong: #f0f4f7;
-  --admin-surface-soft: #f7f9fb;
-  --admin-border: #dbe3e8;
-  --admin-border-soft: rgba(15, 23, 42, 0.08);
-  --admin-text: #111b21;
-  --admin-text-soft: #435560;
-  --admin-text-muted: #647580;
+  --admin-surface-strong: #f8fafc;
+  --admin-surface-soft: #ffffff;
+  --admin-border: #e2e8f0;
+  --admin-border-soft: #eef2f6;
+  --admin-text: #0f172a;
+  --admin-text-soft: #475569;
+  --admin-text-muted: #64748b;
   --admin-primary: #109e58;
   --admin-primary-strong: #0d8549;
   --admin-primary-deep: #096e3b;
-  --admin-danger: #d93838;
-  --admin-warning: #c97a08;
-  --admin-shadow: rgba(15, 23, 42, 0.08);
+  --admin-danger: #dc2626;
+  --admin-warning: #d97706;
+  --admin-shadow: rgba(15, 23, 42, 0.06);
+  --bg: var(--admin-bg);
+  --panel: var(--admin-surface);
+  --panel-strong: var(--admin-surface-strong);
+  --panel-soft: var(--admin-surface-soft);
   --panel-alt: #ffffff;
+  --line: var(--admin-border);
+  --line-soft: var(--admin-border-soft);
+  --text: var(--admin-text);
+  --text-soft: var(--admin-text-soft);
+  --text-muted: var(--admin-text-muted);
+  --green: var(--admin-primary);
+  --green-strong: var(--admin-primary-strong);
+  --green-deep: var(--admin-primary-deep);
+  --red: var(--admin-danger);
+  --orange: var(--admin-warning);
+  --shadow: var(--admin-shadow);
 }
 
 html,
@@ -218,7 +237,7 @@ body {
 .sidebar-nav-item.active {
   background: var(--admin-primary-soft);
   color: var(--green);
-  box-shadow: inset 0 0 0 1px var(--admin-border-hover);
+  box-shadow: inset 0 0 0 1px var(--admin-nav-active-border);
 }
 
 .sidebar-nav-item.active .nav-icon {
@@ -283,7 +302,7 @@ body {
 }
 
 .sidebar-link-button.danger {
-  color: var(--red);
+  color: var(--admin-sidebar-danger);
 }
 
 .admin-main-panel {
