@@ -41,21 +41,21 @@ const AdminHeader = ({ pageLabel }) => {
 
         <button
           type="button"
-          className="admin-button admin-button--secondary theme-toggle-btn"
+          className="admin-button admin-button--icon header-icon-btn"
           onClick={toggleTheme}
-          aria-label={isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
+          aria-label={isDark ? "Đang ở giao diện tối — Bấm để chuyển sang sáng" : "Đang ở giao diện sáng — Bấm để chuyển sang tối"}
           title={isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
         >
-          <AdminIcon name={isDark ? "sun" : "moon"} />
-          <span>{isDark ? "Giao diện sáng" : "Giao diện tối"}</span>
+          <AdminIcon name={isDark ? "moon" : "sun"} />
         </button>
 
         <button
           type="button"
-          className="admin-button admin-button--icon"
-          aria-label="Notifications"
+          className="admin-button admin-button--icon header-icon-btn"
+          aria-label="Thông báo"
+          title="Thông báo"
         >
-          <span>🔔</span>
+          <AdminIcon name="bell" />
         </button>
 
         <div className="header-user-block">

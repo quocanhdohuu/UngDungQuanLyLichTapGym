@@ -201,13 +201,12 @@ function LoginPage() {
     <div className="admin-login-page">
       <button
         type="button"
-        className="admin-button admin-button--secondary theme-toggle-btn admin-login-theme-toggle"
+        className="admin-button admin-button--icon admin-login-theme-toggle"
         onClick={toggleTheme}
         aria-label={isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
         title={isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
       >
-        <AdminIcon name={isDark ? "sun" : "moon"} />
-        <span>{isDark ? "Giao diện sáng" : "Giao diện tối"}</span>
+        <AdminIcon name={isDark ? "moon" : "sun"} />
       </button>
       <div className="admin-login-container">
         <div className="admin-login-card">
