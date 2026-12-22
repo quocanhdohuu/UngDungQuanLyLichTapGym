@@ -7,6 +7,7 @@ import AdminPageHeader from "../../components/admin/AdminPageHeader";
 import { useEffect, useMemo, useState } from "react";
 
 import { API_ROOT_URL } from "../../utils/api";
+import { getAdminAuth } from "../../utils/auth";
 
 const API_BASE_URL = API_ROOT_URL;
 const DEFAULT_ADMIN_ID = 2;
@@ -57,7 +58,7 @@ const emptyPlanForm = {
   durationWeeks: "",
 };
 const emptyDayForm = { dayName: "", weekDay: "" };
-const emptyExerciseForm = { exerciseId: "", sets: 1, reps: 1, restTime: 0 };
+const emptyExerciseForm = { exerciseId: "", sets: 3, reps: 10, restTime: 60 };
 
 const getErrorMessage = async (response) => {
   try {
@@ -261,20 +262,32 @@ const WorkoutTemplatesPage = () => {
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(""), 3500);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   const loadTemplates = async (preferredId = selectedPlanId) => {
     const data = await request("/workoutplans/templates");
-    setTemplates(Array.isArray(data) ? data : []);
+    const list = Array.isArray(data) ? data : [];
+    setTemplates(list);
     if (
       preferredId &&
-      data.some((item) => Number(item.planId) === Number(preferredId))
+      list.some((item) => Number(item.planId) === Number(preferredId))
     ) {
-      setSelectedPlanId(Number(preferredId));
-    } else if (!preferredId && data.length > 0) {
-      setSelectedPlanId(Number(data[0].planId));
-    } else {
-      setSelectedPlanId(null);
-      setPlanDetail(null);
+      const nextId = Number(preferredId);
+      setSelectedPlanId(nextId);
+      return nextId;
     }
+    if (list.length > 0) {
+      const firstId = Number(list[0].planId);
+      setSelectedPlanId(firstId);
+      return firstId;
+    }
+    setSelectedPlanId(null);
+    setPlanDetail(null);
+    return null;
   };
 
   const loadDetail = async (planId) => {
@@ -353,11 +366,35 @@ const WorkoutTemplatesPage = () => {
   );
 
   const refreshCurrent = async (message, refreshTemplates = false) => {
-    if (refreshTemplates) await loadTemplates(selectedPlanId);
-    await loadDetail(selectedPlanId);
+    let targetId = selectedPlanId;
+    if (refreshTemplates) {
+      targetId = await loadTemplates(selectedPlanId);
+    }
+    if (targetId) {
+      await loadDetail(targetId);
+    }
     setNotice(message);
     setModal(null);
     setSaving(false);
+  };
+
+  const handleDeletePlan = async () => {
+    if (!selectedPlanId) return;
+    setSaving(true);
+    setFormError("");
+    try {
+      await request(`/workoutplans/${selectedPlanId}`, { method: "DELETE" });
+      const nextId = await loadTemplates(null);
+      if (nextId) {
+        await loadDetail(nextId);
+      }
+      setNotice("Đã xóa chương trình.");
+      setModal(null);
+    } catch (requestError) {
+      setFormError(requestError.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDeleteExercise = async () => {
@@ -414,6 +451,7 @@ const WorkoutTemplatesPage = () => {
       return setFormError("Số tuần của chương trình phải là số nguyên lớn hơn 0");
     setSaving(true);
     try {
+      const adminId = Number(getAdminAuth()?.accountId) || DEFAULT_ADMIN_ID;
       const result = await request(
         modal === "create"
           ? "/workoutplans/procedure"
@@ -424,18 +462,23 @@ const WorkoutTemplatesPage = () => {
             ...form,
             durationWeeks,
             goal: form.goal || "MUSCLE_GAIN",
-            ...(modal === "create" ? { creatorId: DEFAULT_ADMIN_ID } : {}),
+            ...(modal === "create" ? { creatorId: adminId } : {}),
           }),
         },
       );
       const newId = Number(result.data?.planId || selectedPlanId);
-      setSelectedPlanId(Number(newId));
-      await loadTemplates(newId);
-      await loadDetail(newId);
+      const activeId = await loadTemplates(newId);
+      if (activeId) {
+        await loadDetail(activeId);
+      }
       setNotice(
         modal === "create"
-          ? "Đã tạo chương trình."
-          : "Đã cập nhật chương trình.",
+          ? form.isTemplate
+            ? "Đã tạo chương trình."
+            : "Đã tạo chương trình (không hiển thị trong thư viện mẫu)."
+          : form.isTemplate
+            ? "Đã cập nhật chương trình."
+            : "Đã cập nhật và bỏ khỏi thư viện giáo án mẫu.",
       );
       setModal(null);
       setSaving(false);
@@ -479,6 +522,52 @@ const WorkoutTemplatesPage = () => {
       adding,
       adding ? "POST" : "PUT",
     );
+  };
+  const submitExercise = (event) => {
+    event.preventDefault();
+    const sets = Number(form.sets);
+    const reps = Number(form.reps);
+    const restTime =
+      form.restTime === "" || form.restTime == null ? 0 : Number(form.restTime);
+    if (
+      modal === "add-exercise" &&
+      (!form.exerciseId || Number(form.exerciseId) <= 0)
+    ) {
+      return setFormError("Vui lòng chọn bài tập");
+    }
+    if (!Number.isInteger(sets) || sets <= 0) {
+      return setFormError("Số hiệp (Sets) phải là số nguyên lớn hơn 0");
+    }
+    if (!Number.isInteger(reps) || reps <= 0) {
+      return setFormError("Số lần lặp (Reps) phải là số nguyên lớn hơn 0");
+    }
+    if (!Number.isInteger(restTime) || restTime < 0) {
+      return setFormError("Thời gian nghỉ phải là số nguyên không âm");
+    }
+    return modal === "add-exercise"
+      ? submitAction(
+          event,
+          `/exerciseconfigs/day/${form.dayId}`,
+          {
+            exerciseId: Number(form.exerciseId),
+            sets,
+            reps,
+            restTime,
+          },
+          "Đã thêm bài tập.",
+        )
+      : submitAction(
+          event,
+          `/exerciseconfigs/${form.configId}`,
+          {
+            sets,
+            reps,
+            restTime,
+          },
+          "Đã cập nhật cấu hình bài tập.",
+          false,
+          "PUT",
+        );
   };
   const formField = (label, key, type = "text") => (
     <label className="admin-form-field">
@@ -593,14 +682,27 @@ const WorkoutTemplatesPage = () => {
             <section className="admin-card workout-detail">
               <div className="workout-detail-heading">
                 <strong>CHI TIẾT GIÁO ÁN ĐANG SỬA</strong>
-                <button
-                  type="button"
-                  className="admin-button admin-button--icon"
-                  aria-label="Sửa chương trình"
-                  onClick={() => openPlanForm("edit")}
-                >
-                  <AdminIcon name="edit" />
-                </button>
+                <div style={{ display: "flex", gap: "6px" }}>
+                  <button
+                    type="button"
+                    className="admin-button admin-button--icon"
+                    aria-label="Sửa chương trình"
+                    onClick={() => openPlanForm("edit")}
+                  >
+                    <AdminIcon name="edit" />
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-button admin-button--danger"
+                    style={{ padding: "6px 10px", fontSize: "12px" }}
+                    onClick={() => {
+                      setModal("delete-plan");
+                      setFormError("");
+                    }}
+                  >
+                    Xóa
+                  </button>
+                </div>
               </div>
               <h2>{planDetail.title}</h2>
               <div style={{ display: "flex", gap: "8px", margin: "6px 0 10px", flexWrap: "wrap" }}>
@@ -821,34 +923,7 @@ const WorkoutTemplatesPage = () => {
           }
           onClose={() => setModal(null)}
         >
-          <form
-            onSubmit={(event) =>
-              modal === "add-exercise"
-                ? submitAction(
-                    event,
-                    `/exerciseconfigs/day/${form.dayId}`,
-                    {
-                      exerciseId: Number(form.exerciseId),
-                      sets: Number(form.sets),
-                      reps: Number(form.reps),
-                      restTime: Number(form.restTime),
-                    },
-                    "Đã thêm bài tập.",
-                  )
-                : submitAction(
-                    event,
-                    `/exerciseconfigs/${form.configId}`,
-                    {
-                      sets: Number(form.sets),
-                      reps: Number(form.reps),
-                      restTime: Number(form.restTime),
-                    },
-                    "Đã cập nhật cấu hình bài tập.",
-                    false,
-                    "PUT",
-                  )
-            }
-          >
+          <form onSubmit={submitExercise}>
             {modal === "add-exercise" && (
               <label className="admin-form-field">
                 Bài tập
@@ -881,10 +956,11 @@ const WorkoutTemplatesPage = () => {
                 <input
                   type="number"
                   min={key === "restTime" ? 0 : 1}
-                  value={form[key] ?? 0}
-                  onChange={(event) =>
-                    setForm({ ...form, [key]: event.target.value })
-                  }
+                  value={form[key] ?? ""}
+                  onChange={(event) => {
+                    const normalized = event.target.value.replace(/^0+(?=\d)/, "");
+                    setForm({ ...form, [key]: normalized });
+                  }}
                   required
                 />
               </label>
@@ -909,29 +985,38 @@ const WorkoutTemplatesPage = () => {
           </form>
         </Modal>
       ) : null}
-      {(modal === "delete-exercise" || modal === "delete-day") && (
+      {(modal === "delete-exercise" || modal === "delete-day" || modal === "delete-plan") && (
         <Modal
           title={
             modal === "delete-exercise"
               ? "Xác nhận xóa bài tập"
-              : "Xác nhận xóa ngày tập"
+              : modal === "delete-day"
+                ? "Xác nhận xóa ngày tập"
+                : "Xác nhận xóa chương trình"
           }
           onClose={() => setModal(null)}
         >
           <div>
             {modal === "delete-exercise" ? (
-              <>
-                <p className="admin-confirm-message">
-                  {`Bạn có chắc chắn muốn xóa "${form?.exerciseName || "bài tập này"}" khỏi ngày tập?`}
-                </p>
-              </>
-            ) : (
+              <p className="admin-confirm-message">
+                {`Bạn có chắc chắn muốn xóa "${form?.exerciseName || "bài tập này"}" khỏi ngày tập?`}
+              </p>
+            ) : modal === "delete-day" ? (
               <>
                 <p className="admin-confirm-message">
                   {`Bạn có chắc chắn muốn xóa ${form?.dayName ? `DAY ${form.dayOrder} - ${form.dayName}` : "ngày tập này"}?`}
                 </p>
                 <p className="admin-confirm-message">
                   Toàn bộ bài tập trong ngày này cũng sẽ bị xóa.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="admin-confirm-message">
+                  {`Bạn có chắc chắn muốn xóa chương trình "${planDetail?.title || ""}"?`}
+                </p>
+                <p className="admin-confirm-message">
+                  Toàn bộ ngày tập và bài tập thuộc giáo án này sẽ bị xóa.
                 </p>
               </>
             )}
@@ -949,7 +1034,9 @@ const WorkoutTemplatesPage = () => {
                 onClick={
                   modal === "delete-exercise"
                     ? handleDeleteExercise
-                    : handleDeleteWorkoutDay
+                    : modal === "delete-day"
+                      ? handleDeleteWorkoutDay
+                      : handleDeletePlan
                 }
                 disabled={saving}
                 className="admin-button admin-button--danger"
@@ -958,7 +1045,9 @@ const WorkoutTemplatesPage = () => {
                   ? "Đang xóa..."
                   : modal === "delete-exercise"
                     ? "Xóa"
-                    : "Xóa ngày tập"}
+                    : modal === "delete-day"
+                      ? "Xóa ngày tập"
+                      : "Xóa chương trình"}
               </button>
             </div>
           </div>

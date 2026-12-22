@@ -156,7 +156,21 @@ async function getPlanDetailHandler(c: any) {
   const { data: days } = await sb.from("WorkoutDays").select("*").eq("planId", planId).order("order", { ascending: true });
   const dayIds = (days || []).map((d) => d.dayId);
   const { data: configs } = dayIds.length
-    ? await sb.from("ExerciseConfigs").select("*, ex:Exercises(name, instructions, cautions)").in("dayId", dayIds).order("order", { ascending: true })
+    ? await sb
+        .from("ExerciseConfigs")
+        .select("*, ex:Exercises(name, description, instructions, cautions, difficulty)")
+        .in("dayId", dayIds)
+        .order("order", { ascending: true })
+    : { data: [] };
+
+  const exIds = Array.from(new Set((configs || []).map((cf: any) => cf.exerciseId).filter(Boolean)));
+  const { data: mediaRows } = exIds.length
+    ? await sb
+        .from("ExerciseMedia")
+        .select("mediaId, exerciseId, mediaUrl, mediaType, sortOrder")
+        .in("exerciseId", exIds)
+        .order("sortOrder", { ascending: true })
+        .order("mediaId", { ascending: true })
     : { data: [] };
 
   return c.json({
@@ -171,13 +185,18 @@ async function getPlanDetailHandler(c: any) {
         .filter((cf) => cf.dayId === d.dayId)
         .map((cf: any) => ({
           configId: cf.configId,
+          dayId: cf.dayId,
           exerciseId: cf.exerciseId,
           exerciseName: cf.ex?.name || "",
+          exerciseDescription: cf.ex?.description || null,
           instructions: cf.ex?.instructions || null,
           cautions: cf.ex?.cautions || null,
+          difficulty: cf.ex?.difficulty || null,
           sets: cf.sets,
           reps: cf.reps,
           restTime: cf.restTime,
+          exerciseOrder: cf.order,
+          media: (mediaRows || []).filter((m: any) => m.exerciseId === cf.exerciseId),
         })),
     })),
   });
@@ -186,6 +205,429 @@ async function getPlanDetailHandler(c: any) {
 catalogRoutes.get("/workoutplans/:id/detail", getPlanDetailHandler);
 catalogRoutes.get("/api/workout-plans/:id/detail", getPlanDetailHandler);
 catalogRoutes.get("/api/workoutplans/:id/detail", getPlanDetailHandler);
+
+const VALID_PLAN_LEVELS = new Set(["BEGINNER", "INTERMEDIATE", "ADVANCED"]);
+
+function validateWorkoutPlanPayload(body: any) {
+  if (!body || typeof body.title !== "string" || !body.title.trim()) {
+    return "Tên chương trình không được để trống";
+  }
+  if (body.title.trim().length > 150) return "Tên chương trình tối đa 150 ký tự";
+  if (!VALID_PLAN_LEVELS.has(String(body.level || "").toUpperCase())) {
+    return "Trình độ không hợp lệ";
+  }
+  const durationWeeks = Number(body.durationWeeks);
+  if (!Number.isInteger(durationWeeks) || durationWeeks <= 0 || durationWeeks > 2147483647) {
+    return "Số tuần của chương trình phải là số nguyên lớn hơn 0";
+  }
+  if (typeof body.isTemplate !== "boolean") return "isTemplate phải là boolean";
+  if (
+    body.goal !== undefined &&
+    body.goal !== null &&
+    (typeof body.goal !== "string" || body.goal.trim().length > 255)
+  ) {
+    return "Mục tiêu tối đa 255 ký tự";
+  }
+  return null;
+}
+
+async function resolveCreatorId(sb: ReturnType<typeof getSupabaseAdmin>, requestedId?: any) {
+  const numericId = Number(requestedId);
+  if (Number.isInteger(numericId) && numericId > 0) {
+    const { data: existing } = await sb
+      .from("Accounts")
+      .select("accountId")
+      .eq("accountId", numericId)
+      .maybeSingle();
+    if (existing?.accountId) return existing.accountId;
+  }
+  const { data: adminAcc } = await sb
+    .from("Accounts")
+    .select("accountId")
+    .eq("role", "ADMIN")
+    .order("accountId", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (adminAcc?.accountId) return adminAcc.accountId;
+
+  const { data: anyAcc } = await sb
+    .from("Accounts")
+    .select("accountId")
+    .order("accountId", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  return anyAcc?.accountId ?? null;
+}
+
+async function createPlanHandler(c: any) {
+  const body = await c.req.json();
+  const validationError = validateWorkoutPlanPayload(body);
+  if (validationError) return c.json({ message: validationError }, 400);
+
+  const sb = getSupabaseAdmin();
+  const creatorId = await resolveCreatorId(sb, body.creatorId);
+  if (!creatorId) return c.json({ message: "Không tìm thấy tài khoản tạo lịch tập hợp lệ" }, 400);
+
+  const { data, error } = await sb
+    .from("WorkoutPlans")
+    .insert({
+      title: body.title.trim(),
+      description: body.description ? String(body.description).trim() : null,
+      creatorId,
+      isTemplate: body.isTemplate,
+      level: String(body.level).toUpperCase(),
+      durationWeeks: Number(body.durationWeeks),
+      goal: typeof body.goal === "string" && body.goal.trim() ? body.goal.trim() : null,
+    })
+    .select("*")
+    .single();
+
+  if (error || !data) return c.json({ message: error?.message || "Tạo chương trình thất bại" }, 500);
+  return c.json({ message: "Tạo chương trình thành công", data }, 201);
+}
+
+async function updatePlanHandler(c: any) {
+  const planId = Number(c.req.param("planId"));
+  if (!Number.isInteger(planId) || planId <= 0) {
+    return c.json({ message: "planId không hợp lệ" }, 400);
+  }
+  const body = await c.req.json();
+  const validationError = validateWorkoutPlanPayload(body);
+  if (validationError) return c.json({ message: validationError }, 400);
+
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("WorkoutPlans")
+    .update({
+      title: body.title.trim(),
+      description: body.description ? String(body.description).trim() : null,
+      level: String(body.level).toUpperCase(),
+      isTemplate: body.isTemplate,
+      durationWeeks: Number(body.durationWeeks),
+      goal: typeof body.goal === "string" && body.goal.trim() ? body.goal.trim() : null,
+    })
+    .eq("planId", planId)
+    .select("*")
+    .maybeSingle();
+
+  if (error) return c.json({ message: error.message || "Cập nhật chương trình thất bại" }, 500);
+  if (!data) return c.json({ message: "Chương trình không tồn tại" }, 404);
+  return c.json({ message: "Cập nhật chương trình thành công", data });
+}
+
+async function deletePlanHandler(c: any) {
+  const planId = Number(c.req.param("planId"));
+  if (!Number.isInteger(planId) || planId <= 0) {
+    return c.json({ message: "planId không hợp lệ" }, 400);
+  }
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("WorkoutPlans")
+    .delete()
+    .eq("planId", planId)
+    .select("planId");
+
+  if (error) {
+    if (error.code === "23503") {
+      return c.json({ message: "Không thể xóa chương trình đang được hội viên sử dụng." }, 409);
+    }
+    return c.json({ message: error.message || "Xóa chương trình thất bại" }, 500);
+  }
+  if (!data || data.length === 0) return c.json({ message: "Chương trình không tồn tại" }, 404);
+  return c.json({ message: "Xóa chương trình thành công", data: { deletedPlanId: planId } });
+}
+
+catalogRoutes.post("/workoutplans/procedure", createPlanHandler);
+catalogRoutes.post("/api/workoutplans/procedure", createPlanHandler);
+catalogRoutes.post("/api/workout-plans/procedure", createPlanHandler);
+catalogRoutes.post("/workoutplans", createPlanHandler);
+
+catalogRoutes.put("/workoutplans/:planId/procedure", updatePlanHandler);
+catalogRoutes.put("/api/workoutplans/:planId/procedure", updatePlanHandler);
+catalogRoutes.put("/api/workout-plans/:planId/procedure", updatePlanHandler);
+catalogRoutes.put("/api/workout-plans/:planId", updatePlanHandler);
+catalogRoutes.put("/workoutplans/:planId", updatePlanHandler);
+
+catalogRoutes.delete("/workoutplans/:planId", deletePlanHandler);
+catalogRoutes.delete("/api/workoutplans/:planId", deletePlanHandler);
+catalogRoutes.delete("/api/workout-plans/:planId", deletePlanHandler);
+
+// ==================== WORKOUT DAYS ====================
+function validateWorkoutDayPayload(body: any) {
+  if (typeof body?.dayName !== "string" || !body.dayName.trim()) {
+    return "Tên ngày tập không được để trống";
+  }
+  if (body.dayName.trim().length > 100) return "Tên ngày tập tối đa 100 ký tự";
+  if (body.weekDay !== undefined && body.weekDay !== null && body.weekDay !== "") {
+    const wd = Number(body.weekDay);
+    if (!Number.isInteger(wd) || wd < 1 || wd > 7) {
+      return "Ngày trong tuần phải từ 1 đến 7 hoặc để trống";
+    }
+  }
+  return null;
+}
+
+async function addWorkoutDayHandler(c: any) {
+  const planId = Number(c.req.param("planId"));
+  if (!Number.isInteger(planId) || planId <= 0) {
+    return c.json({ message: "planId không hợp lệ" }, 400);
+  }
+  const body = await c.req.json();
+  const validationError = validateWorkoutDayPayload(body);
+  if (validationError) return c.json({ message: validationError }, 400);
+
+  const weekDay = body.weekDay === "" || body.weekDay == null ? null : Number(body.weekDay);
+  const sb = getSupabaseAdmin();
+
+  const { data: plan } = await sb.from("WorkoutPlans").select("planId").eq("planId", planId).maybeSingle();
+  if (!plan) return c.json({ message: "Chương trình không tồn tại" }, 404);
+
+  if (weekDay !== null) {
+    const { data: dupDay } = await sb
+      .from("WorkoutDays")
+      .select("dayId")
+      .eq("planId", planId)
+      .eq("weekDay", weekDay)
+      .limit(1)
+      .maybeSingle();
+    if (dupDay) {
+      return c.json({ message: "Ngày này đã có buổi tập trong chương trình" }, 400);
+    }
+  }
+
+  const { data: lastDay } = await sb
+    .from("WorkoutDays")
+    .select("order")
+    .eq("planId", planId)
+    .order("order", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const nextOrder = Number(lastDay?.order || 0) + 1;
+
+  const { data, error } = await sb
+    .from("WorkoutDays")
+    .insert({
+      planId,
+      dayName: body.dayName.trim(),
+      order: nextOrder,
+      weekDay,
+    })
+    .select("*")
+    .single();
+
+  if (error || !data) return c.json({ message: error?.message || "Thêm ngày tập thất bại" }, 500);
+  return c.json({
+    message: "Thêm ngày tập thành công",
+    data: { ...data, dayOrder: data.order },
+  }, 201);
+}
+
+async function updateWorkoutDayHandler(c: any) {
+  const dayId = Number(c.req.param("dayId"));
+  if (!Number.isInteger(dayId) || dayId <= 0) {
+    return c.json({ message: "dayId không hợp lệ" }, 400);
+  }
+  const body = await c.req.json();
+  const validationError = validateWorkoutDayPayload(body);
+  if (validationError) return c.json({ message: validationError }, 400);
+
+  const weekDay = body.weekDay === "" || body.weekDay == null ? null : Number(body.weekDay);
+  const sb = getSupabaseAdmin();
+
+  const { data: existing } = await sb.from("WorkoutDays").select("dayId, planId").eq("dayId", dayId).maybeSingle();
+  if (!existing) return c.json({ message: "Ngày tập không tồn tại" }, 404);
+
+  if (weekDay !== null) {
+    const { data: dupDay } = await sb
+      .from("WorkoutDays")
+      .select("dayId")
+      .eq("planId", existing.planId)
+      .eq("weekDay", weekDay)
+      .neq("dayId", dayId)
+      .limit(1)
+      .maybeSingle();
+    if (dupDay) {
+      return c.json({ message: "Ngày này đã có buổi tập trong chương trình" }, 400);
+    }
+  }
+
+  const { data, error } = await sb
+    .from("WorkoutDays")
+    .update({ dayName: body.dayName.trim(), weekDay })
+    .eq("dayId", dayId)
+    .select("*")
+    .single();
+
+  if (error || !data) return c.json({ message: error?.message || "Cập nhật ngày tập thất bại" }, 500);
+  return c.json({ message: "Cập nhật ngày tập thành công", data });
+}
+
+async function deleteWorkoutDayHandler(c: any) {
+  const dayId = Number(c.req.param("dayId"));
+  if (!Number.isInteger(dayId) || dayId <= 0) {
+    return c.json({ message: "dayId không hợp lệ" }, 400);
+  }
+  const sb = getSupabaseAdmin();
+  const { data: existing } = await sb.from("WorkoutDays").select("dayId, planId").eq("dayId", dayId).maybeSingle();
+  if (!existing) return c.json({ message: "Ngày tập không tồn tại" }, 404);
+
+  const { error } = await sb.from("WorkoutDays").delete().eq("dayId", dayId);
+  if (error) return c.json({ message: error.message || "Xóa ngày tập thất bại" }, 500);
+
+  const { data: remaining } = await sb
+    .from("WorkoutDays")
+    .select("dayId, order")
+    .eq("planId", existing.planId)
+    .order("order", { ascending: true });
+
+  for (let i = 0; i < (remaining || []).length; i++) {
+    const row = remaining![i];
+    if (Number(row.order) !== i + 1) {
+      await sb.from("WorkoutDays").update({ order: i + 1 }).eq("dayId", row.dayId);
+    }
+  }
+
+  return c.json({
+    message: "Xóa ngày tập thành công",
+    data: { deletedDayId: dayId, planId: existing.planId },
+  });
+}
+
+catalogRoutes.post("/workoutdays/plan/:planId", addWorkoutDayHandler);
+catalogRoutes.post("/api/workoutdays/plan/:planId", addWorkoutDayHandler);
+catalogRoutes.put("/workoutdays/:dayId/procedure", updateWorkoutDayHandler);
+catalogRoutes.put("/api/workoutdays/:dayId/procedure", updateWorkoutDayHandler);
+catalogRoutes.put("/workoutdays/:dayId", updateWorkoutDayHandler);
+catalogRoutes.delete("/workoutdays/:dayId", deleteWorkoutDayHandler);
+catalogRoutes.delete("/api/workoutdays/:dayId", deleteWorkoutDayHandler);
+
+// ==================== EXERCISE CONFIGS ====================
+function validateExerciseConfigPayload(body: any) {
+  const sets = Number(body?.sets);
+  const reps = Number(body?.reps);
+  const restTime = Number(body?.restTime ?? 0);
+  if (!Number.isInteger(sets) || sets <= 0 || !Number.isInteger(reps) || reps <= 0 || !Number.isInteger(restTime) || restTime < 0) {
+    return "Sets/Reps phải là số nguyên lớn hơn 0 và Rest Time không âm";
+  }
+  return null;
+}
+
+async function addExerciseConfigHandler(c: any) {
+  const dayId = Number(c.req.param("dayId"));
+  const body = await c.req.json();
+  const exerciseId = Number(body?.exerciseId);
+  if (!Number.isInteger(dayId) || dayId <= 0 || !Number.isInteger(exerciseId) || exerciseId <= 0) {
+    return c.json({ message: "dayId hoặc exerciseId không hợp lệ" }, 400);
+  }
+  const validationError = validateExerciseConfigPayload(body);
+  if (validationError) return c.json({ message: validationError }, 400);
+
+  const sb = getSupabaseAdmin();
+  const [{ data: day }, { data: ex }] = await Promise.all([
+    sb.from("WorkoutDays").select("dayId").eq("dayId", dayId).maybeSingle(),
+    sb.from("Exercises").select("exerciseId").eq("exerciseId", exerciseId).maybeSingle(),
+  ]);
+  if (!day) return c.json({ message: "Ngày tập không tồn tại" }, 404);
+  if (!ex) return c.json({ message: "Bài tập không tồn tại" }, 404);
+
+  const { data: lastCfg } = await sb
+    .from("ExerciseConfigs")
+    .select("order")
+    .eq("dayId", dayId)
+    .order("order", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const nextOrder = Number(lastCfg?.order || 0) + 1;
+
+  const { data, error } = await sb
+    .from("ExerciseConfigs")
+    .insert({
+      dayId,
+      exerciseId,
+      sets: Number(body.sets),
+      reps: Number(body.reps),
+      restTime: Number(body.restTime ?? 60),
+      order: nextOrder,
+    })
+    .select("*")
+    .single();
+
+  if (error || !data) return c.json({ message: error?.message || "Thêm bài tập thất bại" }, 500);
+  return c.json({
+    message: "Thêm bài tập vào ngày tập thành công",
+    data: { ...data, exerciseOrder: data.order },
+  }, 201);
+}
+
+async function updateExerciseConfigHandler(c: any) {
+  const configId = Number(c.req.param("configId"));
+  if (!Number.isInteger(configId) || configId <= 0) {
+    return c.json({ message: "configId không hợp lệ" }, 400);
+  }
+  const body = await c.req.json();
+  const validationError = validateExerciseConfigPayload(body);
+  if (validationError) return c.json({ message: validationError }, 400);
+
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("ExerciseConfigs")
+    .update({
+      sets: Number(body.sets),
+      reps: Number(body.reps),
+      restTime: Number(body.restTime ?? 60),
+    })
+    .eq("configId", configId)
+    .select("*")
+    .maybeSingle();
+
+  if (error) return c.json({ message: error.message || "Cập nhật cấu hình thất bại" }, 500);
+  if (!data) return c.json({ message: "Cấu hình bài tập không tồn tại" }, 404);
+  return c.json({ message: "Cập nhật cấu hình bài tập thành công", data });
+}
+
+async function deleteExerciseConfigHandler(c: any) {
+  const configId = Number(c.req.param("configId"));
+  if (!Number.isInteger(configId) || configId <= 0) {
+    return c.json({ message: "configId không hợp lệ" }, 400);
+  }
+  const sb = getSupabaseAdmin();
+  const { data: existing } = await sb
+    .from("ExerciseConfigs")
+    .select("configId, dayId")
+    .eq("configId", configId)
+    .maybeSingle();
+  if (!existing) return c.json({ message: "Bài tập không tồn tại trong ngày tập" }, 404);
+
+  const { error } = await sb.from("ExerciseConfigs").delete().eq("configId", configId);
+  if (error) return c.json({ message: error.message || "Xóa bài tập khỏi ngày tập thất bại" }, 500);
+
+  const { data: remaining } = await sb
+    .from("ExerciseConfigs")
+    .select("configId, order")
+    .eq("dayId", existing.dayId)
+    .order("order", { ascending: true });
+
+  for (let i = 0; i < (remaining || []).length; i++) {
+    const row = remaining![i];
+    if (Number(row.order) !== i + 1) {
+      await sb.from("ExerciseConfigs").update({ order: i + 1 }).eq("configId", row.configId);
+    }
+  }
+
+  return c.json({
+    message: "Xóa bài tập khỏi ngày tập thành công",
+    data: { deletedConfigId: configId, dayId: existing.dayId },
+  });
+}
+
+catalogRoutes.post("/exerciseconfigs/day/:dayId", addExerciseConfigHandler);
+catalogRoutes.post("/api/exerciseconfigs/day/:dayId", addExerciseConfigHandler);
+catalogRoutes.put("/exerciseconfigs/:configId", updateExerciseConfigHandler);
+catalogRoutes.put("/exerciseconfigs/:configId/procedure", updateExerciseConfigHandler);
+catalogRoutes.put("/api/exerciseconfigs/:configId", updateExerciseConfigHandler);
+catalogRoutes.put("/api/exerciseconfigs/:configId/procedure", updateExerciseConfigHandler);
+catalogRoutes.delete("/exerciseconfigs/:configId", deleteExerciseConfigHandler);
+catalogRoutes.delete("/api/exerciseconfigs/:configId", deleteExerciseConfigHandler);
 
 // ==================== MUSCLE GROUPS & EQUIPMENT ====================
 catalogRoutes.get("/musclegroups", async (c) => {
