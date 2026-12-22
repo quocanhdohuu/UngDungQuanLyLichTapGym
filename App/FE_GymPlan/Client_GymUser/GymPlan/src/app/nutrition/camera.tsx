@@ -9,7 +9,7 @@ import {
   Platform,
   ScrollView,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { optimizeFoodImage } from "@/utils/image-optimizer";
@@ -18,6 +18,7 @@ import { setNutritionScanResult } from "@/services/nutrition-store";
 
 export default function NutritionCameraScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ mealDate?: string }>();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
@@ -136,11 +137,12 @@ export default function NutritionCameraScreen() {
             {
               text: "Tự thêm món",
               onPress: () => {
-                setNutritionScanResult(result, rawUri);
+                setNutritionScanResult(result, rawUri, params.mealDate || null);
                 router.push({
                   pathname: "/nutrition/review" as any,
                   params: {
                     imageUri: encodeURIComponent(rawUri),
+                    ...(params.mealDate ? { mealDate: params.mealDate } : {}),
                   },
                 });
               },
@@ -151,7 +153,7 @@ export default function NutritionCameraScreen() {
       }
 
       // Lưu kết quả vào in-memory store an toàn
-      setNutritionScanResult(result, rawUri);
+      setNutritionScanResult(result, rawUri, params.mealDate || null);
       setIsAnalyzing(false);
 
       // Chuyển tiếp sang màn hình Review khẩu phần
@@ -159,6 +161,7 @@ export default function NutritionCameraScreen() {
         pathname: "/nutrition/review" as any,
         params: {
           imageUri: encodeURIComponent(rawUri),
+          ...(params.mealDate ? { mealDate: params.mealDate } : {}),
         },
       });
     } catch (error: any) {

@@ -1,3 +1,4 @@
+import { AppIcon } from "@/components/common/app-icon";
 import { useStartWorkout } from "@/hooks/use-start-workout";
 import { DataState } from "@/components/common/data-state";
 import { useApiData } from "@/hooks/use-api-data";
@@ -75,7 +76,7 @@ function StatCard({
     <View style={styles.statCard}>
       <View style={styles.statLabelRow}>
         <Text style={styles.statLabel}>{label}</Text>
-        <Text style={styles.statSpark}>⌁</Text>
+        <AppIcon name="chart" size={12} color={colors.green} />
       </View>
       <View style={styles.statValueRow}>
         <Text style={styles.statValue}>{value}</Text>
@@ -184,7 +185,7 @@ export default function HomeScreen() {
   const canStartOrContinue = hasActiveSession || (!hasCompletedToday && !!today);
   const isButtonDisabled = !canStartOrContinue || workout.busy;
 
-  let buttonLabel = "START WORKOUT";
+  let buttonLabel = "BẮT ĐẦU BUỔI TẬP";
   let buttonIcon = "▶";
 
   if (workout.busy) {
@@ -456,14 +457,14 @@ export default function HomeScreen() {
             <SectionHeader title="KHÁM PHÁ NHANH" />
             <View style={styles.shortcutsGrid}>
               <Pressable style={styles.shortcut} onPress={() => router.push("/templates")}>
-                <Text style={styles.shortcutIcon}>✣</Text>
+                <AppIcon name="sparkles" size={20} color={colors.green} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.shortcutTitle}>Lịch mẫu</Text>
                   <Text style={styles.shortcutDetail}>Khám phá giáo án mẫu</Text>
                 </View>
               </Pressable>
               <Pressable style={styles.shortcut} onPress={() => router.push("/history")}>
-                <Text style={styles.shortcutIcon}>◷</Text>
+                <AppIcon name="clock" size={20} color={colors.green} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.shortcutTitle}>Lịch sử tập</Text>
                   <Text style={styles.shortcutDetail}>{summary?.totalSessions ?? 0} buổi đã tập</Text>
@@ -472,7 +473,9 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.quoteCard}>
-              <Text style={styles.quoteIcon}>ϟ</Text>
+              <View style={{ marginRight: 10 }}>
+                <AppIcon name="flame" size={22} color={colors.orange} />
+              </View>
               <View style={styles.quoteCopy}>
                 <Text style={styles.quoteTitle}>&ldquo;Consistency over perfection.&rdquo;</Text>
                 <Text style={styles.quoteDetail}>Tập đều đặn, kết quả sẽ tự đến.</Text>

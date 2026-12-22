@@ -11,6 +11,7 @@ import {
 } from "@/services/user-api";
 import { SharedHeader } from "@/components/common/shared-header";
 import { Confirm, useAction } from "@/components/common/flow-ui";
+import { showToast } from "@/components/common/toast";
 import { useState } from "react";
 import {
   Pressable,
@@ -176,7 +177,7 @@ export default function PlansScreen() {
                     {workout.busy
                       ? "ĐANG MỞ…"
                       : expandedDay
-                        ? `START WORKOUT (${plan?.days.find((day) => day.dayId === expandedDay)?.dayName})`
+                        ? `BẮT ĐẦU BUỔI TẬP (${plan?.days.find((day) => day.dayId === expandedDay)?.dayName})`
                         : "Chọn ngày tập"}
                   </Text>
                 </Pressable>
@@ -413,6 +414,7 @@ export default function PlansScreen() {
             if (!confirmPlan) return;
             await userApi.applyPlan(confirmPlan.planId);
             setConfirmPlan(null);
+            showToast(`Đã áp dụng lịch "${confirmPlan.title}"!`, "success");
             await state.refresh();
           })
         }

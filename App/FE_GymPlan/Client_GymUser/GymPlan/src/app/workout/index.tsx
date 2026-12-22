@@ -11,13 +11,14 @@ import {
   formatNumber,
   userApi,
 } from "@/services/user-api";
+import { showToast } from "@/components/common/toast";
 import { OfflineStatus, workoutOffline } from "@/services/workout-offline";
 import { useEvent } from "expo";
 import { Image } from "expo-image";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from "react-native";
 
 const timeLabel = (seconds: number) =>
   [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
@@ -352,15 +353,26 @@ function SetRow({
     count > 0 &&
     count <= 10000;
   const unchanged = !!saved && kg === Number(saved.weight) && count === Number(saved.reps);
+  const isDirtyDraft = valid && !unchanged;
 
   return (
-    <View style={workoutStyle.set}>
+    <View
+      style={[
+        workoutStyle.set,
+        isDirtyDraft && workoutStyle.setDirty,
+        unchanged && workoutStyle.setSaved,
+      ]}
+    >
       <View style={workoutStyle.columns}>
         <Text accessibilityLabel={"Hiệp " + number} style={[ui.accent, { width: 30, textAlign: "center" }]}>
           {number}
         </Text>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={ui.text}>{target} lần</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <Text style={ui.text}>{target} lần</Text>
+            {isDirtyDraft && <Text style={workoutStyle.draftBadge}>Chưa lưu</Text>}
+            {unchanged && <Text style={workoutStyle.savedBadge}>Đã lưu</Text>}
+          </View>
           <Text style={workoutStyle.previous}>
             {previous ? formatNumber(previous.weight) + " × " + previous.reps : "RPE: 6-8"}
           </Text>
@@ -392,10 +404,11 @@ function SetRow({
           style={[
             workoutStyle.tick,
             unchanged && { backgroundColor: "#8CFF2E" },
+            isDirtyDraft && workoutStyle.tickPending,
             (busy || !valid) && { opacity: 0.4 },
           ]}
         >
-          <Text style={{ color: unchanged ? "#10200C" : "#8CFF2E", fontSize: 20 }}>✓</Text>
+          <Text style={{ color: unchanged ? "#10200C" : "#8CFF2E", fontSize: 18, fontWeight: "900" }}>✓</Text>
         </Pressable>
       </View>
       <Pressable
@@ -862,6 +875,8 @@ export default function WorkoutScreen() {
   const [index, setIndex] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [restUntil, setRestUntil] = useState(0);
+  const [restDuration, setRestDuration] = useState(60);
+  const restNotifiedRef = useRef(false);
   const [confirm, setConfirm] = useState<"complete" | "cancel" | null>(null);
 
   // Đăng ký trạng thái mạng và sync
@@ -907,6 +922,17 @@ export default function WorkoutScreen() {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (restUntil > 0 && now >= restUntil && !restNotifiedRef.current) {
+      restNotifiedRef.current = true;
+      setRestUntil(0);
+      if (Platform.OS !== "web") {
+        Vibration.vibrate(250);
+      }
+      showToast("Hết giờ nghỉ! Sẵn sàng cho hiệp tiếp theo.", "info");
+    }
+  }, [now, restUntil]);
 
   // Optimistic Save Set
   const handleSaveSet = async (exerciseId: number, setNumber: number, weight: number, reps: number) => {
@@ -1174,6 +1200,7 @@ export default function WorkoutScreen() {
   const exercise = prescription[Math.min(index, Math.max(0, prescription.length - 1))];
   const elapsed = session ? Math.max(0, Math.floor((now - new Date(session.startTime).getTime()) / 1000)) : 0;
   const rest = Math.max(0, Math.ceil((restUntil - now) / 1000));
+  const restProgress = restDuration > 0 ? Math.min(100, Math.max(0, Math.round((rest / restDuration) * 100))) : 0;
   const volume =
     session?.exercises.reduce(
       (total, item) => total + item.sets.reduce((sum, set) => sum + Number(set.weight || 0) * Number(set.reps || 0), 0),
@@ -1189,11 +1216,52 @@ export default function WorkoutScreen() {
       title={session?.dayName || "Buổi tập"}
       footer={
         rest > 0 && session?.status === "IN_PROGRESS" ? (
-          <View style={[ui.card, { margin: 12 }]}>
-            <Text style={ui.heading}>Thời gian nghỉ {timeLabel(rest)}</Text>
+          <View style={[ui.card, { margin: 12, gap: 10 }]}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={ui.heading}>Thời gian nghỉ</Text>
+              <Text style={[ui.title, { fontSize: 22, color: "#8CFF2E" }]}>{timeLabel(rest)}</Text>
+            </View>
+            <View style={{ height: 5, borderRadius: 3, backgroundColor: "#303A33", overflow: "hidden" }}>
+              <View style={{ height: 5, backgroundColor: "#8CFF2E", width: `${restProgress}%` }} />
+            </View>
             <View style={ui.row}>
-              <Button title="+30s" secondary onPress={() => setRestUntil(value => Math.max(Date.now(), value) + 30000)} />
-              <Button title="Bỏ qua" secondary onPress={() => setRestUntil(0)} />
+              <View style={{ flex: 1 }}>
+                <Button
+                  title="-15s"
+                  secondary
+                  onPress={() =>
+                    setRestUntil(value => {
+                      const next = value - 15000;
+                      if (next <= Date.now()) {
+                        restNotifiedRef.current = true;
+                        return 0;
+                      }
+                      return next;
+                    })
+                  }
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  title="+30s"
+                  secondary
+                  onPress={() => {
+                    restNotifiedRef.current = false;
+                    setRestDuration(d => Math.max(d, rest + 30));
+                    setRestUntil(value => Math.max(Date.now(), value) + 30000);
+                  }}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  title="Bỏ qua"
+                  secondary
+                  onPress={() => {
+                    restNotifiedRef.current = true;
+                    setRestUntil(0);
+                  }}
+                />
+              </View>
             </View>
           </View>
         ) : undefined
@@ -1245,6 +1313,49 @@ export default function WorkoutScreen() {
                 <Text style={ui.heading}>{formatNumber(volume / 1000)} TẤN</Text>
               </View>
             </View>
+
+            {/* Thanh chọn nhanh bài tập trong buổi */}
+            {prescription.length > 1 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 8, paddingTop: 4 }}
+              >
+                {prescription.map((item, i) => {
+                  const isActive = i === index;
+                  const perf = selectedExercise(session, item.exerciseId);
+                  const isDone = !!perf?.isCompleted;
+                  return (
+                    <Pressable
+                      key={item.configId}
+                      disabled={busy}
+                      onPress={async () => {
+                        if (i === index) return;
+                        if (saveDraftsRef.current) await saveDraftsRef.current();
+                        setIndex(i);
+                      }}
+                      style={[
+                        workoutStyle.jumpChip,
+                        isDone && workoutStyle.jumpChipDone,
+                        isActive && workoutStyle.jumpChipActive,
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          workoutStyle.jumpChipText,
+                          isDone && { color: "#8CFF2E" },
+                          isActive && { color: "#0D1508", fontWeight: "900" },
+                        ]}
+                      >
+                        {isDone ? "✓ " : `${i + 1}. `}
+                        {perf?.exerciseName || item.exerciseName}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
           </View>
 
           {exercise && (
@@ -1267,8 +1378,11 @@ export default function WorkoutScreen() {
               saveDraftsRef={saveDraftsRef}
               startRest={seconds => {
                 const started = Date.now();
+                const safeSecs = Math.max(15, seconds || 60);
+                restNotifiedRef.current = false;
                 setNow(started);
-                setRestUntil(started + seconds * 1000);
+                setRestDuration(safeSecs);
+                setRestUntil(started + safeSecs * 1000);
               }}
             />
           )}
@@ -1401,8 +1515,59 @@ const workoutStyle = StyleSheet.create({
     backgroundColor: "#1B1F20",
     borderBottomWidth: 1,
     borderColor: "#303A33",
+    borderRadius: 10,
     paddingTop: 8,
-    paddingHorizontal: 2,
+    paddingHorizontal: 8,
+  },
+  setDirty: {
+    borderWidth: 1,
+    borderColor: "#D97706",
+    backgroundColor: "#201D14",
+  },
+  setSaved: {
+    borderWidth: 1,
+    borderColor: "#264222",
+  },
+  draftBadge: {
+    color: "#FBBF24",
+    fontSize: 10,
+    fontWeight: "800",
+    backgroundColor: "rgba(245, 158, 11, 0.16)",
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  savedBadge: {
+    color: "#8CFF2E",
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  tickPending: {
+    borderWidth: 1.5,
+    borderColor: "#8CFF2E",
+    backgroundColor: "#172E14",
+  },
+  jumpChip: {
+    maxWidth: 165,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 14,
+    backgroundColor: "#232A2B",
+    borderWidth: 1,
+    borderColor: "#303A33",
+  },
+  jumpChipDone: {
+    borderColor: "#2C5923",
+    backgroundColor: "#162614",
+  },
+  jumpChipActive: {
+    backgroundColor: "#8CFF2E",
+    borderColor: "#8CFF2E",
+  },
+  jumpChipText: {
+    color: "#E4E8E3",
+    fontSize: 12,
+    fontWeight: "700",
   },
   input: {
     width: 56,

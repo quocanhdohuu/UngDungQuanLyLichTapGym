@@ -14,8 +14,9 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Image } from "expo-image";
 import { getAuthSession } from "@/auth-session";
 import { nutritionApi, AnalyzeImageResponse } from "@/services/nutrition-api";
-import { getNutritionScanResult } from "@/services/nutrition-store";
+import { clearNutritionScanResult, getNutritionScanResult } from "@/services/nutrition-store";
 import { IngredientSearchModal } from "@/components/nutrition/ingredient-search-modal";
+import { showToast } from "@/components/common/toast";
 
 interface EditableMealItem {
   ingredientId: number;
@@ -42,8 +43,12 @@ const MEAL_TYPES = [
 
 export default function NutritionReviewScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ imageUri?: string; analysisData?: string }>();
+  const params = useLocalSearchParams<{ imageUri?: string; analysisData?: string; mealDate?: string }>();
   const scanStore = getNutritionScanResult();
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const [mealDate, setMealDate] = useState<string>(
+    () => params.mealDate || scanStore.mealDate || todayStr
+  );
 
   // Giải mã dữ liệu ảnh và kết quả AI truyền từ Camera
   const rawImageUri = scanStore.imageUri || (params.imageUri ? decodeURIComponent(params.imageUri) : null);
@@ -202,7 +207,7 @@ export default function NutritionReviewScreen() {
       const payload = {
         profileId,
         mealType,
-        mealDate: new Date().toISOString().slice(0, 10),
+        mealDate,
         note: note.trim() || undefined,
         items: items.map((it) => ({
           ingredientId: it.ingredientId,
@@ -213,8 +218,10 @@ export default function NutritionReviewScreen() {
       };
 
       await nutritionApi.logMeal(payload, rawImageUri || undefined);
+      clearNutritionScanResult();
       setHasSaved(true);
       setIsSaving(false);
+      showToast(`Đã lưu bữa ăn (${liveTotals.totalKcal} kcal) ngày ${mealDate}.`, "success");
 
       if (Platform.OS === "web") {
         router.replace("/nutrition" as any);
@@ -264,7 +271,34 @@ export default function NutritionReviewScreen() {
             <Image source={{ uri: rawImageUri }} style={styles.mealThumb} contentFit="cover" />
           )}
           <View style={styles.topCardInfo}>
-            <Text style={styles.topCardTitle}>Loại bữa ăn</Text>
+            <View style={styles.dateBadgeRow}>
+              <Text style={styles.topCardTitle}>Loại bữa ăn</Text>
+              <View style={styles.dateChipRow}>
+                <TouchableOpacity
+                  style={styles.dateChipBtn}
+                  onPress={() => {
+                    const d = new Date(mealDate);
+                    d.setDate(d.getDate() - 1);
+                    setMealDate(d.toISOString().slice(0, 10));
+                  }}
+                >
+                  <Text style={styles.dateChipArrow}>‹</Text>
+                </TouchableOpacity>
+                <Text style={styles.dateChipText}>
+                  {mealDate === todayStr ? "Hôm nay" : mealDate}
+                </Text>
+                <TouchableOpacity
+                  style={styles.dateChipBtn}
+                  onPress={() => {
+                    const d = new Date(mealDate);
+                    d.setDate(d.getDate() + 1);
+                    setMealDate(d.toISOString().slice(0, 10));
+                  }}
+                >
+                  <Text style={styles.dateChipArrow}>›</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
             <View style={styles.mealTypeRow}>
               {MEAL_TYPES.map((type) => {
                 const isSelected = mealType === type.id;
@@ -318,6 +352,21 @@ export default function NutritionReviewScreen() {
             <Text style={styles.addBtnText}>+ Thêm món</Text>
           </TouchableOpacity>
         </View>
+
+        {items.length === 0 && (
+          <View style={styles.emptyItemsCard}>
+            <Text style={styles.emptyItemsTitle}>Chưa có thành phần nào trong bữa ăn</Text>
+            <Text style={styles.emptyItemsSub}>
+              Thêm ít nhất 1 nguyên liệu để tính toán Calo và Macro.
+            </Text>
+            <TouchableOpacity
+              style={styles.emptyAddBtn}
+              onPress={() => setShowSearchModal(true)}
+            >
+              <Text style={styles.emptyAddBtnText}>＋ Thêm món / Nguyên liệu</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {items.map((item, index) => {
           const itemKcal = Math.round(item.userFinalGrams * item.kcalPerGram);
@@ -487,11 +536,39 @@ const styles = StyleSheet.create({
   topCardInfo: {
     flex: 1,
   },
+  dateBadgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+    gap: 8,
+  },
+  dateChipRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#242A2C",
+    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    gap: 6,
+  },
+  dateChipBtn: {
+    paddingHorizontal: 4,
+  },
+  dateChipArrow: {
+    color: "#8CFF2E",
+    fontSize: 15,
+    fontWeight: "900",
+  },
+  dateChipText: {
+    color: "#F0F2EF",
+    fontSize: 11,
+    fontWeight: "800",
+  },
   topCardTitle: {
     color: "#A0A0A0",
     fontSize: 12,
     fontWeight: "600",
-    marginBottom: 8,
     textTransform: "uppercase",
   },
   mealTypeRow: {
@@ -587,6 +664,38 @@ const styles = StyleSheet.create({
     color: "#8CFF2E",
     fontSize: 13,
     fontWeight: "800",
+  },
+  emptyItemsCard: {
+    backgroundColor: "#1B1F20",
+    borderRadius: 14,
+    padding: 20,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#2A3133",
+    marginBottom: 14,
+  },
+  emptyItemsTitle: {
+    color: "#F0F2EF",
+    fontSize: 15,
+    fontWeight: "800",
+    marginBottom: 4,
+  },
+  emptyItemsSub: {
+    color: "#9EA7AA",
+    fontSize: 12,
+    textAlign: "center",
+    marginBottom: 14,
+  },
+  emptyAddBtn: {
+    backgroundColor: "#8CFF2E",
+    borderRadius: 11,
+    paddingVertical: 11,
+    paddingHorizontal: 18,
+  },
+  emptyAddBtnText: {
+    color: "#0D1508",
+    fontSize: 13,
+    fontWeight: "900",
   },
   itemCard: {
     backgroundColor: "#1B1F20",

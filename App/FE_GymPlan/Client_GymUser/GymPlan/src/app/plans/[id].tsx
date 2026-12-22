@@ -47,7 +47,7 @@ export default function ActivePlanDetailScreen() {
             {plan.days.map((day) => (
               <WorkoutDay
                 key={day.dayId}
-                title={`DAY ${day.dayOrder} – ${day.dayName}`}
+                title={`NGÀY ${day.dayOrder} – ${day.dayName}`}
                 details={[
                   day.weekDay ? day.weekDay === 7 ? "Chủ nhật" : `Thứ ${day.weekDay + 1}` : null,
                   `${day.exercises.length} bài tập`,
@@ -61,6 +61,16 @@ export default function ActivePlanDetailScreen() {
               />
             ))}
             {!plan.days.length && <Text style={styles.dayDetails}>Lịch tập chưa có ngày tập</Text>}
+            <View style={[styles.actionRow, { marginTop: 18 }]}>
+              <Pressable style={styles.actionButton} onPress={() => router.push("/plans/create")}>
+                <Text style={styles.actionPlus}>＋</Text>
+                <Text style={styles.actionText}>Tạo lịch mới</Text>
+              </Pressable>
+              <Pressable style={styles.actionButton} onPress={() => router.push("/templates")}>
+                <Text style={styles.actionIcon}>✣</Text>
+                <Text style={styles.actionText}>Đổi lịch mẫu</Text>
+              </Pressable>
+            </View>
           </>
         )}
       </ScrollView>

@@ -14,7 +14,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { Image } from "expo-image";
 import { getAuthSession } from "@/auth-session";
 import { nutritionApi, DailySummaryResponse } from "@/services/nutrition-api";
-import { setNutritionScanResult } from "@/services/nutrition-store";
+import { setNutritionScanResult, setPendingMealDate } from "@/services/nutrition-store";
 import { userApi, Profile } from "@/services/user-api";
 import { SharedHeader } from "@/components/common/shared-header";
 import { IngredientSearchModal } from "@/components/nutrition/ingredient-search-modal";
@@ -179,9 +179,10 @@ export function NutritionLogView({ onBack }: { onBack?: () => void }) {
           },
         ],
       },
-      null
+      null,
+      selectedDate
     );
-    router.push("/nutrition/review" as any);
+    router.push({ pathname: "/nutrition/review" as any, params: { mealDate: selectedDate } });
   };
 
   const getMealTypeLabel = (type: string) => {
@@ -300,7 +301,10 @@ export function NutritionLogView({ onBack }: { onBack?: () => void }) {
         <View style={styles.actionRow}>
           <Pressable
             style={styles.primaryActionBtn}
-            onPress={() => router.push("/nutrition/camera" as any)}
+            onPress={() => {
+              setPendingMealDate(selectedDate);
+              router.push({ pathname: "/nutrition/camera" as any, params: { mealDate: selectedDate } });
+            }}
           >
             <Text style={styles.actionBtnIcon}>📸</Text>
             <Text style={styles.primaryActionText}>Quét bữa ăn AI</Text>

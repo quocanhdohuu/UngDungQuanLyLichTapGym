@@ -1,4 +1,5 @@
 import { DataState } from "@/components/common/data-state";
+import { showToast } from "@/components/common/toast";
 import { ChangePassword } from "@/components/common/change-password";
 import { BodyMetricHistory } from "@/components/common/body-metric-history";
 import { useApiData } from "@/hooks/use-api-data";
@@ -235,6 +236,7 @@ export default function ProfileScreen() {
       });
       await state.refresh();
       setSaved(true);
+      showToast("Đã lưu thay đổi hồ sơ!", "success");
     } catch (error) {
       setSaveError(
         error instanceof Error ? error.message : "Không thể lưu hồ sơ.",

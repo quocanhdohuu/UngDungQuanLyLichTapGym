@@ -1,3 +1,4 @@
+import { AppIcon } from "@/components/common/app-icon";
 import { router } from "expo-router";
 import { useEvent } from "expo";
 import { useVideoPlayer, VideoView } from "expo-video";
@@ -18,16 +19,19 @@ export function RoutineCard({ plan, onPress, showDetails = false }: {
     <View style={styles.routineCard}>
       <View style={styles.routineTop}>
         <View style={showDetails && styles.routineCopy}>
-          <Text style={styles.routineLabel}>CURRENT ROUTINE</Text>
+          <Text style={styles.routineLabel}>LỊCH ĐANG TẬP</Text>
           <Text style={styles.routineName}>{plan.title}</Text>
           <Text style={styles.routineSubtitle}>{plan.description || "—"}</Text>
           <Text style={styles.levelBadge}>{levelLabel(plan.level)}</Text>
         </View>
       </View>
       <View style={styles.routineProgressHeader}>
-        <Text style={styles.weekText}>
-          ♨ Tuần {plan.currentWeek} / {plan.durationWeeks}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <AppIcon name="flame" size={14} color={colors.peach} />
+          <Text style={styles.weekText}>
+            Tuần {plan.currentWeek} / {plan.durationWeeks}
+          </Text>
+        </View>
         <Text style={styles.completeText}>Hoàn thành {percent}%</Text>
       </View>
       <View style={styles.progressTrack}>
@@ -57,7 +61,7 @@ export function RoutineCard({ plan, onPress, showDetails = false }: {
 function VideoPreview({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri, (video) => { video.muted = true; });
   const { status } = useEvent(player, "statusChange", { status: player.status });
-  if (status === "error") return <Text style={styles.thumbnailIcon}>⚒</Text>;
+  if (status === "error") return <AppIcon name="dumbbell" size={20} color="#C8D6C9" />;
   return (
     <>
       <VideoView
@@ -82,7 +86,9 @@ function ExerciseRow({ exercise, showVideoPreview }: { exercise: PlanExercise; s
   const [failedImage, setFailedImage] = useState<string | null>(null);
   return (
     <View style={styles.exerciseRow}>
-      <Text style={styles.dragHandle}>⁙</Text>
+      <View style={styles.dragHandle}>
+        <AppIcon name="list" size={16} color={colors.muted} />
+      </View>
       <View style={[styles.thumbnail, { backgroundColor: "#173331" }]}>
         {image && image.mediaUrl !== failedImage ? (
           <Image
@@ -94,7 +100,7 @@ function ExerciseRow({ exercise, showVideoPreview }: { exercise: PlanExercise; s
         ) : showVideoPreview && video ? (
           <VideoPreview key={video.mediaUrl} uri={video.mediaUrl} />
         ) : (
-          <Text style={styles.thumbnailIcon}>⚒</Text>
+          <AppIcon name="dumbbell" size={20} color="#C8D6C9" />
         )}
       </View>
       <View style={styles.exerciseCopy}>
@@ -121,7 +127,7 @@ function ExerciseRow({ exercise, showVideoPreview }: { exercise: PlanExercise; s
             })
           }
         >
-          <Text style={styles.editIcon}>⌕</Text>
+          <AppIcon name="chevron-right" size={20} color={colors.green} />
         </Pressable>
       </View>
     </View>
@@ -131,7 +137,6 @@ function ExerciseRow({ exercise, showVideoPreview }: { exercise: PlanExercise; s
 export function WorkoutDay({
   title,
   details,
-  icon,
   expanded,
   exercises,
   today,
@@ -140,7 +145,7 @@ export function WorkoutDay({
 }: {
   title: string;
   details: string;
-  icon: string;
+  icon?: string;
   expanded: boolean;
   exercises: PlanExercise[];
   today: boolean;
@@ -157,7 +162,7 @@ export function WorkoutDay({
         style={styles.dayHeader}
       >
         <View style={[styles.dayIcon, expanded && styles.dayIconActive]}>
-          <Text style={styles.dayIconText}>{icon}</Text>
+          <AppIcon name="dumbbell" size={20} color={expanded ? colors.green : colors.muted} />
         </View>
         <View style={styles.dayCopy}>
           <View style={styles.dayTitleRow}>
@@ -166,7 +171,11 @@ export function WorkoutDay({
           </View>
           <Text style={styles.dayDetails}>{details}</Text>
         </View>
-        <Text style={styles.chevron}>{expanded ? "⌃" : "⌄"}</Text>
+        <AppIcon
+          name={expanded ? "chevron-up" : "chevron-down"}
+          size={20}
+          color={colors.muted}
+        />
       </Pressable>
       {expanded && (
         <View style={styles.exerciseList}>
@@ -181,4 +190,3 @@ export function WorkoutDay({
     </View>
   );
 }
-

@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, useColorScheme, View } from "react-native"
 
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
 import AppTabs from "@/components/app-tabs";
+import { ToastHost } from "@/components/common/toast";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -104,6 +105,7 @@ export default function TabLayout() {
         </Stack.Protected>
       </Stack>
       <AppTabs />
+      <ToastHost />
     </ThemeProvider>
   );
 }

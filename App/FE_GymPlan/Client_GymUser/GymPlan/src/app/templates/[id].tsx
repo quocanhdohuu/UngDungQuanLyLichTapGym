@@ -1,5 +1,6 @@
 import { DataState } from "@/components/common/data-state";
 import { Button, Confirm, Page, ui, useAction } from "@/components/common/flow-ui";
+import { showToast } from "@/components/common/toast";
 import { useApiData } from "@/hooks/use-api-data";
 import { goalLabel, levelLabel, userApi } from "@/services/user-api";
 import { router, useLocalSearchParams } from "expo-router";
@@ -47,7 +48,7 @@ export default function TemplateDetailScreen() {
           <Text style={ui.accent}>{goalLabel(plan.goal)} • {levelLabel(plan.level)} • {plan.days.length} ngày / tuần • {plan.durationWeeks} tuần</Text>
         </View>}
         busy={action.busy} error={action.error} onClose={() => setConfirm(false)} onConfirm={() => action.run(async () => {
-          await userApi.applyPlan(plan.planId); setConfirm(false); router.replace("/plans");
+          await userApi.applyPlan(plan.planId); setConfirm(false); showToast(`Đã áp dụng "${plan.title}"!`, "success"); router.replace("/plans");
         })} />
     </>}
   </Page>;

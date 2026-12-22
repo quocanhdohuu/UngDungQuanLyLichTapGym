@@ -16,8 +16,8 @@ export const ui = StyleSheet.create({
   card: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.line, borderRadius: 16, padding: 16, gap: 12 },
   row: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10 },
   input: { minHeight: 44, backgroundColor: "#252D28", color: palette.text, borderWidth: 1, borderColor: palette.line, borderRadius: 10, padding: 12, fontSize: 15 },
-  button: { backgroundColor: palette.green, minHeight: 46, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
-  secondary: { backgroundColor: "#283129" },
+  button: { backgroundColor: palette.green, minHeight: 44, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 11, alignItems: "center", justifyContent: "center" },
+  secondary: { backgroundColor: "#212824", borderWidth: 1, borderColor: "#323C34" },
   buttonText: { color: "#10200C", fontWeight: "800", fontSize: 13 },
   overlay: { flex: 1, backgroundColor: "rgba(0,0,0,.75)", justifyContent: "center", padding: 24 },
 });
