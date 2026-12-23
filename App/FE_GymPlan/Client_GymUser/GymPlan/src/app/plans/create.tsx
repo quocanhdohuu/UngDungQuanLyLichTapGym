@@ -4,8 +4,8 @@ import { Button, Confirm, Field, Page, ui, useAction } from "@/components/common
 import { showToast } from "@/components/common/toast";
 import { useApiData } from "@/hooks/use-api-data";
 import { CustomPlan, Level, levelLabel, userApi } from "@/services/user-api";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 type DraftExercise = { exerciseId: number; name: string; sets: string; reps: string; restTime: string };
@@ -18,6 +18,8 @@ const DIFF_LABELS: Record<string, string> = {
 };
 
 export default function CreatePlanScreen() {
+  const { editPlanId } = useLocalSearchParams<{ editPlanId?: string }>();
+  const isEditMode = Boolean(editPlanId && Number(editPlanId) > 0);
   const library = useApiData(userApi.library);
   const action = useAction();
   const [title, setTitle] = useState("");
@@ -25,6 +27,39 @@ export default function CreatePlanScreen() {
   const [level, setLevel] = useState<Level>("BEGINNER");
   const [weeks, setWeeks] = useState("8");
   const [days, setDays] = useState<DraftDay[]>([{ dayName: "Ngày 1", weekDay: 1, exercises: [] }]);
+
+  useEffect(() => {
+    if (!isEditMode) return;
+    let active = true;
+    userApi
+      .activePlan()
+      .then((plan) => {
+        if (!active || !plan || plan.planId !== Number(editPlanId)) return;
+        setTitle(plan.title || "");
+        setDescription(plan.description || "");
+        setLevel(plan.level || "BEGINNER");
+        setWeeks(String(plan.durationWeeks || 8));
+        if (plan.days?.length) {
+          setDays(
+            plan.days.map((d, idx) => ({
+              dayName: d.dayName,
+              weekDay: d.weekDay || Math.min(7, idx + 1),
+              exercises: d.exercises.map((ex) => ({
+                exerciseId: ex.exerciseId,
+                name: ex.exerciseName,
+                sets: String(ex.sets || 3),
+                reps: String(ex.reps || 10),
+                restTime: String(ex.restTime ?? 60),
+              })),
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [editPlanId, isEditMode]);
   const [picker, setPicker] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [muscleFilter, setMuscleFilter] = useState<"Tất cả" | MuscleCategory>("Tất cả");
@@ -87,6 +122,13 @@ export default function CreatePlanScreen() {
           };
         }),
       };
+      if (isEditMode) {
+        await userApi.updateCustomPlan(Number(editPlanId), plan);
+        setConfirm(false);
+        showToast("Đã cập nhật lịch tập cá nhân!", "success");
+        router.replace("/plans");
+        return;
+      }
       await userApi.createCustomPlan(plan);
       setConfirm(false);
       showToast("Đã tạo và áp dụng lịch tập mới!", "success");
@@ -114,7 +156,7 @@ export default function CreatePlanScreen() {
   });
 
   return (
-    <Page title="Tạo lịch cá nhân" onBack={handleBack}>
+    <Page title={isEditMode ? "Sửa lịch cá nhân" : "Tạo lịch cá nhân"} onBack={handleBack}>
       <View pointerEvents={action.busy ? "none" : "auto"} style={{ gap: 16 }}>
         <Field label="Tên chương trình" value={title} onChangeText={setTitle} maxLength={150} placeholder="Ví dụ: Push / Pull / Legs" />
         <Field label="Mô tả" value={description} onChangeText={setDescription} multiline maxLength={5000} placeholder="Mục tiêu và ghi chú cho lịch tập..." />
@@ -277,7 +319,7 @@ export default function CreatePlanScreen() {
           }
         />
         <Button
-          title="LƯU VÀ ÁP DỤNG LỊCH"
+          title={isEditMode ? "LƯU THAY ĐỔI LỊCH TẬP" : "LƯU VÀ ÁP DỤNG LỊCH"}
           disabled={action.busy}
           onPress={() => {
             action.setError(null);
@@ -288,8 +330,12 @@ export default function CreatePlanScreen() {
 
       <Confirm
         visible={confirm}
-        title="Tạo và áp dụng lịch?"
-        message="Lịch mới sẽ thay thế lịch đang hoạt động. Lịch sử các buổi tập được giữ lại."
+        title={isEditMode ? "Lưu thay đổi lịch tập?" : "Tạo và áp dụng lịch?"}
+        message={
+          isEditMode
+            ? "Các thay đổi về ngày tập và bài tập sẽ được cập nhật ngay vào lịch hiện tại."
+            : "Lịch mới sẽ thay thế lịch đang hoạt động. Lịch sử các buổi tập được giữ lại."
+        }
         busy={action.busy}
         error={action.error}
         onClose={() => setConfirm(false)}

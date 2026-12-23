@@ -1,4 +1,5 @@
 import { SharedHeader } from "@/components/common/shared-header";
+import { normalizeSearch } from "@/components/common/muscle-map";
 import { nutritionApi } from "@/services/nutrition-api";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -117,10 +118,10 @@ export default function IngredientsLibraryScreen() {
   }, [selectedCategory]);
 
   const filteredItems = useMemo(() => {
-    const q = keyword.trim().toLowerCase();
+    const q = normalizeSearch(keyword.trim());
     if (!q) return items;
     return items.filter((it) =>
-      `${it.nameVi} ${it.nameEn || ""} ${it.code}`.toLowerCase().includes(q)
+      normalizeSearch(`${it.nameVi} ${it.nameEn || ""} ${it.code}`).includes(q)
     );
   }, [items, keyword]);
 

@@ -60,6 +60,8 @@ export type ActivePlan = {
   currentWeek: number;
   totalDays: number;
   completedThisWeek: number;
+  isTemplate?: boolean;
+  creatorId?: number | null;
   status: "ACTIVE";
   startedAt: string | null;
   days: WorkoutDay[];
@@ -82,6 +84,8 @@ export type PersonalRecord = {
   exerciseId: number;
   exerciseName: string;
   maxWeight: number | string | null;
+  maxReps?: number | null;
+  e1rm?: number | null;
   latestWorkout: string | null;
   achievedAt?: string | null;
 };
@@ -253,6 +257,10 @@ export const userApi = {
   applyPlan: (planId: number) => write("apply-plan", "POST", { planId }),
   createCustomPlan: (plan: CustomPlan) =>
     write<{ planId: number }>("plans", "POST", plan),
+  updateCustomPlan: (planId: number, plan: CustomPlan) =>
+    write<{ planId: number }>(`plans/${planId}`, "PUT", plan),
+  deleteCustomPlan: (planId: number) =>
+    write<{ deletedPlanId: number }>(`plans/${planId}`, "DELETE"),
   activeSession: (signal?: AbortSignal) =>
     apiRequest<WorkoutDetail | null>(userPath("active-session"), { signal }),
   startSession: (dayId?: number) =>

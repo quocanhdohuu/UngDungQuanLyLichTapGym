@@ -1,6 +1,8 @@
 import { Profile } from "@/services/user-api";
+import { CustomNutritionTargets } from "@/services/user-preferences";
 
 export type NutritionGoalKey = "FAT_LOSS" | "MUSCLE_GAIN" | "STRENGTH" | "MAINTAIN";
+export type DayType = "TRAINING" | "REST";
 
 export interface MacroTargets {
   bmr: number;
@@ -12,6 +14,9 @@ export interface MacroTargets {
   goalKey: NutritionGoalKey;
   goalLabel: string;
   isEstimatedFromProfile: boolean;
+  isCustomOverride?: boolean;
+  dayType?: DayType;
+  dayAdjustmentKcal?: number;
 }
 
 export function normalizeGoalKey(goal?: string | null): NutritionGoalKey {
@@ -31,10 +36,6 @@ export function activityFactorFromSessions(sessionsPerWeek?: number | null): num
   return 1.35;
 }
 
-/**
- * Tính BMR, TDEE và khẩu phần Macro gợi ý từ chỉ số Profile hoặc giá trị tùy chỉnh.
- * Sử dụng công thức Mifflin-St Jeor (mặc định tuổi 25 nếu chưa lưu ngày sinh).
- */
 export function calculateMacroTargets(params: {
   weightKg?: number | null;
   heightCm?: number | null;
@@ -43,6 +44,8 @@ export function calculateMacroTargets(params: {
   sessionsPerWeek?: number | null;
   goal?: string | null;
   activityFactor?: number;
+  customTargets?: CustomNutritionTargets | null;
+  dayType?: DayType;
 }): MacroTargets {
   const hasBodyMetrics =
     Number(params.weightKg) > 0 && Number(params.heightCm) > 0;
@@ -80,10 +83,36 @@ export function calculateMacroTargets(params: {
     fatRatio = 0.25;
   }
 
-  const proteinGrams = Math.round(weight * proteinPerKg);
-  const fatGrams = Math.round((targetKcal * fatRatio) / 9);
-  const remainingKcal = Math.max(0, targetKcal - proteinGrams * 4 - fatGrams * 9);
-  const carbGrams = Math.round(remainingKcal / 4);
+  let proteinGrams = Math.round(weight * proteinPerKg);
+  let fatGrams = Math.round((targetKcal * fatRatio) / 9);
+  let remainingKcal = Math.max(0, targetKcal - proteinGrams * 4 - fatGrams * 9);
+  let carbGrams = Math.round(remainingKcal / 4);
+  let isCustomOverride = false;
+  let dayAdjustmentKcal = 0;
+
+  if (params.customTargets?.enabled) {
+    isCustomOverride = true;
+    targetKcal = Math.max(1000, Math.round(params.customTargets.targetKcal));
+    proteinGrams = Math.max(0, Math.round(params.customTargets.proteinGrams));
+    carbGrams = Math.max(0, Math.round(params.customTargets.carbGrams));
+    fatGrams = Math.max(0, Math.round(params.customTargets.fatGrams));
+    goalLabel = "Tùy chỉnh";
+  }
+
+  if (params.dayType === "TRAINING") {
+    dayAdjustmentKcal = params.customTargets?.enabled
+      ? Number(params.customTargets.trainingDayBonusKcal || 0)
+      : 0;
+  } else if (params.dayType === "REST") {
+    dayAdjustmentKcal = params.customTargets?.enabled
+      ? Number(params.customTargets.restDayDeltaKcal || 0)
+      : 0;
+  }
+
+  if (dayAdjustmentKcal !== 0) {
+    targetKcal = Math.max(1000, Math.round(targetKcal + dayAdjustmentKcal));
+    carbGrams = Math.max(0, Math.round(carbGrams + dayAdjustmentKcal / 4));
+  }
 
   return {
     bmr,
@@ -95,15 +124,24 @@ export function calculateMacroTargets(params: {
     goalKey,
     goalLabel,
     isEstimatedFromProfile: hasBodyMetrics,
+    isCustomOverride,
+    dayType: params.dayType,
+    dayAdjustmentKcal,
   };
 }
 
-export function calculateMacroTargetsFromProfile(profile?: Profile | null): MacroTargets {
+export function calculateMacroTargetsFromProfile(
+  profile?: Profile | null,
+  customTargets?: CustomNutritionTargets | null,
+  dayType?: DayType
+): MacroTargets {
   return calculateMacroTargets({
     weightKg: profile?.weight != null ? Number(profile.weight) : null,
     heightCm: profile?.height != null ? Number(profile.height) : null,
     gender: profile?.gender,
     sessionsPerWeek: profile?.sessionsPerWeek,
     goal: profile?.goal,
+    customTargets,
+    dayType,
   });
 }

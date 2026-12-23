@@ -1,7 +1,9 @@
+import { getAuthSession } from "@/auth-session";
 import { AppIcon } from "@/components/common/app-icon";
 import { DataState } from "@/components/common/data-state";
 import { SharedHeader } from "@/components/common/shared-header";
 import { useApiData } from "@/hooks/use-api-data";
+import { nutritionApi } from "@/services/nutrition-api";
 import { formatDate, formatNumber, ProgressSummary, WorkoutHistory, userApi } from "@/services/user-api";
 import { router } from "expo-router";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -97,18 +99,33 @@ function VolumeChart({ sessions }: { sessions: WorkoutHistory[] }) {
 
 export default function ProgressScreen() {
   const overview = useApiData(async (signal) => {
-    const [summary, records, recentHistory] = await Promise.all([
+    const auth = getAuthSession();
+    const [summary, records, recentHistory, nutrition7d, metrics] = await Promise.all([
       userApi.progressSummary(signal),
       userApi.personalRecords(signal),
       userApi.history("ALL", signal),
+      nutritionApi.getRangeSummary(auth?.profileId || 1, 7).catch(() => null),
+      userApi.bodyMetrics(signal).catch(() => []),
     ]);
-    return { summary, records, recentHistory };
+    return { summary, records, recentHistory, nutrition7d, metrics };
   });
 
   const summary = overview.data?.summary ?? null;
   const records = overview.data?.records ?? [];
   const recentHistory = overview.data?.recentHistory ?? [];
   const latestThree = recentHistory.slice(0, 3);
+  const weekSessions = recentHistory.filter(
+    (s) => Date.now() - new Date(s.startTime).getTime() <= 7 * 86400000
+  ).length;
+  const loggedDays = (overview.data?.nutrition7d?.data?.days || []).filter((d) => d.totalKcal > 0);
+  const avgKcal = loggedDays.length
+    ? Math.round(loggedDays.reduce((sum, d) => sum + d.totalKcal, 0) / loggedDays.length)
+    : null;
+  const metricsWithWeight = (overview.data?.metrics || []).filter((m) => m.weight != null);
+  const weightDelta =
+    metricsWithWeight.length >= 2
+      ? Number((Number(metricsWithWeight[0].weight) - Number(metricsWithWeight[1].weight)).toFixed(1))
+      : null;
 
   return (
     <SafeAreaView edges={["top"]} style={styles.screen}>
@@ -136,6 +153,38 @@ export default function ProgressScreen() {
         {overview.data && (
           <>
             <OverviewCard summary={summary} />
+
+            {/* WEEKLY CHECK-IN: GHÉP TẬP LUYỆN + DINH DƯỠNG + CÂN NẶNG */}
+            <View style={styles.checkInCard}>
+              <Text style={styles.sectionTitle}>WEEKLY CHECK-IN (7 NGÀY QUA)</Text>
+              <View style={styles.checkInRow}>
+                <View style={styles.checkInItem}>
+                  <Text style={styles.checkInLabel}>Buổi tập</Text>
+                  <Text style={styles.checkInVal}>{weekSessions} buổi</Text>
+                </View>
+                <View style={styles.checkInItem}>
+                  <Text style={styles.checkInLabel}>Calo TB/ngày</Text>
+                  <Text style={[styles.checkInVal, { color: colors.orange }]}>
+                    {avgKcal != null ? `${avgKcal}` : "—"}
+                  </Text>
+                </View>
+                <View style={styles.checkInItem}>
+                  <Text style={styles.checkInLabel}>Cân nặng</Text>
+                  <Text
+                    style={[
+                      styles.checkInVal,
+                      weightDelta != null && weightDelta !== 0
+                        ? { color: weightDelta < 0 ? "#38BDF8" : colors.orange }
+                        : null,
+                    ]}
+                  >
+                    {weightDelta != null
+                      ? `${weightDelta > 0 ? `+${weightDelta}` : weightDelta} kg`
+                      : "—"}
+                  </Text>
+                </View>
+              </View>
+            </View>
 
             <VolumeChart sessions={recentHistory} />
 
@@ -172,7 +221,13 @@ export default function ProgressScreen() {
                       </Text>
                     </View>
                     <View style={styles.recordRight}>
-                      <Text style={styles.recordBadge}>{formatNumber(record.maxWeight)} KG</Text>
+                      <Text style={styles.recordBadge}>
+                        {formatNumber(record.maxWeight)} KG
+                        {record.maxReps ? ` × ${record.maxReps}` : ""}
+                      </Text>
+                      {record.e1rm ? (
+                        <Text style={styles.e1rmText}>e1RM ≈ {formatNumber(record.e1rm)} kg</Text>
+                      ) : null}
                       {isNewToday && <Text style={styles.newPrBadge}>PR MỚI</Text>}
                     </View>
                   </Pressable>
@@ -266,6 +321,44 @@ const styles = StyleSheet.create({
   overviewHint: { color: colors.dim, fontSize: 10, fontWeight: "600" },
   orangeValue: { color: colors.orange },
   fire: { fontSize: 11, color: colors.orange },
+
+  checkInCard: {
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#2C4B24",
+    padding: 13,
+    marginBottom: 14,
+    gap: 10,
+  },
+  checkInRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  checkInItem: {
+    flex: 1,
+    backgroundColor: colors.cardRaised,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: "center",
+    gap: 3,
+  },
+  checkInLabel: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  checkInVal: {
+    color: colors.green,
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  e1rmText: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "700",
+  },
 
   chartCard: {
     backgroundColor: colors.card,

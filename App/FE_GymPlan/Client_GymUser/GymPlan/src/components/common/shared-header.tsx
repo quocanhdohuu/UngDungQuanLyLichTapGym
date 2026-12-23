@@ -1,7 +1,11 @@
-import { initials, useAuthSession } from "@/auth-session";
+import { getAuthSession, initials, useAuthSession } from "@/auth-session";
+import { nutritionApi } from "@/services/nutrition-api";
+import { userApi } from "@/services/user-api";
+import { userPreferences } from "@/services/user-preferences";
+import { calculateMacroTargetsFromProfile } from "@/utils/nutrition-targets";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Image, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 const colors = {
@@ -32,6 +36,50 @@ export function SharedHeader({
 }: SharedHeaderProps) {
   const session = useAuthSession();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [liveWorkoutMsg, setLiveWorkoutMsg] = useState<string | null>(null);
+  const [liveNutritionMsg, setLiveNutritionMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    let cancelled = false;
+    const auth = getAuthSession();
+    if (!auth?.profileId) return;
+
+    Promise.all([
+      userApi.todayWorkout().catch(() => null),
+      userApi.activeSession().catch(() => null),
+      userApi.profile().catch(() => null),
+      nutritionApi.getDailySummary(auth.profileId).catch(() => null),
+      userPreferences.getCustomTargets().catch(() => null),
+    ]).then(([todayWkt, activeSess, prof, nutri, custom]) => {
+      if (cancelled) return;
+      if (activeSess?.status === "IN_PROGRESS") {
+        setLiveWorkoutMsg(`Bạn đang có buổi tập dở dang (${activeSess.dayName || "Buổi tập"}). Tiếp tục ngay để không mất tiến độ!`);
+      } else if (todayWkt) {
+        setLiveWorkoutMsg(`Hôm nay: ${todayWkt.dayName} (${todayWkt.totalExercises} bài • ${todayWkt.totalSets} sets) chưa bắt đầu.`);
+      } else {
+        setLiveWorkoutMsg("Hôm nay là ngày nghỉ phục hồi. Đừng quên ngủ đủ 7–8 tiếng và giãn cơ nhẹ!");
+      }
+
+      const targets = calculateMacroTargetsFromProfile(prof, custom, todayWkt ? "TRAINING" : "REST");
+      const eatenKcal = Math.round(nutri?.data?.summary?.totalKcal || 0);
+      const eatenP = Math.round(nutri?.data?.summary?.totalProtein || 0);
+      const leftKcal = targets.targetKcal - eatenKcal;
+      const leftP = targets.proteinGrams - eatenP;
+
+      setLiveNutritionMsg(
+        `Đã nạp ${eatenKcal}/${targets.targetKcal} kcal • ${eatenP}/${targets.proteinGrams}g Protein. ${
+          leftKcal > 0
+            ? `Còn thiếu ${leftKcal} kcal${leftP > 0 ? ` và ${leftP}g Protein` : ""}.`
+            : "Đã đạt/vượt mục tiêu Calo hôm nay!"
+        }`
+      );
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [notifOpen]);
 
   return (
     <>
@@ -129,7 +177,7 @@ export function SharedHeader({
             <View style={styles.reminderItem}>
               <Text style={styles.reminderBadge}>TẬP LUYỆN</Text>
               <Text style={styles.reminderText}>
-                Kiểm tra lịch tập hôm nay và ghi nhận đủ các hiệp tập để giữ chuỗi ngày tập liên tiếp.
+                {liveWorkoutMsg || "Đang kiểm tra lịch tập hôm nay..."}
               </Text>
               <Pressable
                 style={styles.reminderBtn}
@@ -144,7 +192,7 @@ export function SharedHeader({
             <View style={styles.reminderItem}>
               <Text style={[styles.reminderBadge, { color: "#FF6D35" }]}>DINH DƯỠNG</Text>
               <Text style={styles.reminderText}>
-                Ghi nhận bữa ăn hoặc quét ảnh món ăn để theo dõi lượng Calo &amp; Macro trong ngày.
+                {liveNutritionMsg || "Đang kiểm tra lượng Calo & Protein hôm nay..."}
               </Text>
               <Pressable
                 style={styles.reminderBtn}

@@ -1,9 +1,11 @@
 import { SharedHeader } from "@/components/common/shared-header";
+import { showToast } from "@/components/common/toast";
 import {
   MEAL_PLAN_SUGGESTIONS,
   NUTRITION_PRINCIPLES,
 } from "@/data/library-content";
 import { userApi } from "@/services/user-api";
+import { userPreferences } from "@/services/user-preferences";
 import {
   NutritionGoalKey,
   activityFactorFromSessions,
@@ -50,6 +52,22 @@ export default function NutritionGuideScreen() {
   const [goal, setGoal] = useState<NutritionGoalKey>("MUSCLE_GAIN");
   const [activityFactor, setActivityFactor] = useState<number>(1.55);
   const [selectedPlanGoal, setSelectedPlanGoal] = useState<"ALL" | NutritionGoalKey>("ALL");
+  const [trainBonus, setTrainBonus] = useState("150");
+  const [restDelta, setRestDelta] = useState("-150");
+  const [hasSavedCustom, setHasSavedCustom] = useState(false);
+
+  useEffect(() => {
+    userPreferences
+      .getCustomTargets()
+      .then((saved) => {
+        if (saved?.enabled) {
+          setHasSavedCustom(true);
+          setTrainBonus(String(saved.trainingDayBonusKcal ?? 150));
+          setRestDelta(String(saved.restDayDeltaKcal ?? -150));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     userApi
@@ -220,6 +238,64 @@ export default function NutritionGuideScreen() {
                 <Text style={[styles.macroResultLabel, { color: colors.fat }]}>Fat</Text>
                 <Text style={styles.macroResultVal}>{targets.fatGrams}g</Text>
               </View>
+            </View>
+
+            <View style={styles.dayDeltaRow}>
+              <View style={styles.inputCol}>
+                <Text style={styles.inputLabel}>Ngày tập (+/- kcal)</Text>
+                <TextInput
+                  keyboardType="numbers-and-punctuation"
+                  value={trainBonus}
+                  onChangeText={setTrainBonus}
+                  style={styles.input}
+                  placeholder="150"
+                  placeholderTextColor={colors.muted}
+                />
+              </View>
+              <View style={styles.inputCol}>
+                <Text style={styles.inputLabel}>Ngày nghỉ (+/- kcal)</Text>
+                <TextInput
+                  keyboardType="numbers-and-punctuation"
+                  value={restDelta}
+                  onChangeText={setRestDelta}
+                  style={styles.input}
+                  placeholder="-150"
+                  placeholderTextColor={colors.muted}
+                />
+              </View>
+            </View>
+
+            <View style={styles.saveGoalRow}>
+              <Pressable
+                style={styles.saveGoalBtn}
+                onPress={async () => {
+                  await userPreferences.saveCustomTargets({
+                    enabled: true,
+                    targetKcal: targets.targetKcal,
+                    proteinGrams: targets.proteinGrams,
+                    carbGrams: targets.carbGrams,
+                    fatGrams: targets.fatGrams,
+                    trainingDayBonusKcal: Number(trainBonus) || 0,
+                    restDayDeltaKcal: Number(restDelta) || 0,
+                  });
+                  setHasSavedCustom(true);
+                  showToast("Đã lưu mục tiêu Calo & Macro vào tab Dinh dưỡng!", "success");
+                }}
+              >
+                <Text style={styles.saveGoalBtnText}>✓ Lưu làm mục tiêu của tôi</Text>
+              </Pressable>
+              {hasSavedCustom && (
+                <Pressable
+                  style={styles.resetGoalBtn}
+                  onPress={async () => {
+                    await userPreferences.clearCustomTargets();
+                    setHasSavedCustom(false);
+                    showToast("Đã quay về mục tiêu tự động theo hồ sơ.", "info");
+                  }}
+                >
+                  <Text style={styles.resetGoalBtnText}>Đặt lại</Text>
+                </Pressable>
+              )}
             </View>
           </View>
         </View>
@@ -449,6 +525,42 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 16,
     fontWeight: "900",
+  },
+  dayDeltaRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 12,
+  },
+  saveGoalRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 12,
+  },
+  saveGoalBtn: {
+    flex: 1,
+    backgroundColor: colors.green,
+    borderRadius: 10,
+    paddingVertical: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  saveGoalBtnText: {
+    color: "#0D1508",
+    fontSize: 13,
+    fontWeight: "900",
+  },
+  resetGoalBtn: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    justifyContent: "center",
+  },
+  resetGoalBtnText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "800",
   },
 
   sectionTitle: {

@@ -152,12 +152,90 @@ export function BodyMetricHistory({
             data &&
             data.length > 0 && (
               <View style={styles.listContainer}>
+                {(() => {
+                  const latest = data[0];
+                  const latestW = latest?.weight != null ? Number(latest.weight) : null;
+                  const latestH = latest?.height != null ? Number(latest.height) : null;
+                  const bmi =
+                    latestW && latestH && latestH > 0
+                      ? Number((latestW / ((latestH / 100) * (latestH / 100))).toFixed(1))
+                      : null;
+                  const bmiLabel =
+                    bmi == null
+                      ? "—"
+                      : bmi < 18.5
+                        ? "Thiếu cân"
+                        : bmi < 23
+                          ? "Cân đối"
+                          : bmi < 25
+                            ? "Tiền thừa cân"
+                            : "Thừa cân";
+                  const chartItems = data
+                    .filter((m) => m.weight != null && Number(m.weight) > 0)
+                    .slice(0, 7)
+                    .reverse();
+                  const weights = chartItems.map((m) => Number(m.weight));
+                  const minW = weights.length ? Math.min(...weights) - 2 : 0;
+                  const maxW = weights.length ? Math.max(...weights) + 1 : 1;
+                  const range = Math.max(1, maxW - minW);
+                  const deltaTotal =
+                    weights.length >= 2
+                      ? Number((weights[weights.length - 1] - weights[0]).toFixed(1))
+                      : null;
+
+                  return (
+                    <View style={styles.trendCard}>
+                      <View style={styles.trendHeader}>
+                        <View>
+                          <Text style={styles.trendLabel}>CHỈ SỐ BMI HIỆN TẠI</Text>
+                          <Text style={styles.trendBmi}>
+                            {bmi ?? "—"}{" "}
+                            <Text style={styles.trendBmiStatus}>({bmiLabel})</Text>
+                          </Text>
+                        </View>
+                        {deltaTotal !== null && (
+                          <View style={styles.deltaBadge}>
+                            <Text style={styles.deltaBadgeText}>
+                              {deltaTotal > 0 ? `+${deltaTotal}` : deltaTotal} kg
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+
+                      {chartItems.length >= 2 && (
+                        <View style={styles.chartBars}>
+                          {chartItems.map((pt, idx) => {
+                            const w = Number(pt.weight);
+                            const barH = Math.max(14, Math.round(((w - minW) / range) * 68));
+                            return (
+                              <View key={pt.metricId || idx} style={styles.chartCol}>
+                                <Text style={styles.chartVal}>{formatNumber(w)}</Text>
+                                <View style={styles.chartTrack}>
+                                  <View style={[styles.chartFill, { height: barH }]} />
+                                </View>
+                                <Text style={styles.chartDate}>
+                                  {formatRecordedDate(pt.recordedAt).slice(0, 5)}
+                                </Text>
+                              </View>
+                            );
+                          })}
+                        </View>
+                      )}
+                    </View>
+                  );
+                })()}
+
                 <Text style={styles.sectionSubtitle}>
                   TỔNG CỘNG {data.length} LẦN GHI NHẬN
                 </Text>
 
                 {data.map((item, index) => {
                   const isLatest = index === 0;
+                  const prevItem = data[index + 1];
+                  const deltaWeight =
+                    item.weight != null && prevItem?.weight != null
+                      ? Number((Number(item.weight) - Number(prevItem.weight)).toFixed(1))
+                      : null;
                   return (
                     <View
                       key={item.metricId || index}
@@ -173,11 +251,18 @@ export function BodyMetricHistory({
                             {formatRecordedDate(item.recordedAt)}
                           </Text>
                         </View>
-                        {isLatest && (
-                          <View style={styles.latestBadge}>
-                            <Text style={styles.latestBadgeText}>MỚI NHẤT</Text>
-                          </View>
-                        )}
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                          {deltaWeight !== null && deltaWeight !== 0 && (
+                            <Text style={[styles.latestBadgeText, { color: deltaWeight < 0 ? "#38BDF8" : "#FF951F" }]}>
+                              {deltaWeight > 0 ? `+${deltaWeight}` : deltaWeight} kg
+                            </Text>
+                          )}
+                          {isLatest && (
+                            <View style={styles.latestBadge}>
+                              <Text style={styles.latestBadgeText}>MỚI NHẤT</Text>
+                            </View>
+                          )}
+                        </View>
                       </View>
 
                       <View style={styles.measureRow}>
@@ -277,6 +362,85 @@ const styles = StyleSheet.create({
   loadingText: {
     color: colors.muted,
     fontSize: 14,
+  },
+  trendCard: {
+    backgroundColor: colors.card,
+    borderRadius: 15,
+    padding: 16,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: "#2C4B24",
+    gap: 14,
+  },
+  trendHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  trendLabel: {
+    color: colors.green,
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 0.4,
+  },
+  trendBmi: {
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: "900",
+    marginTop: 2,
+  },
+  trendBmiStatus: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  deltaBadge: {
+    backgroundColor: colors.greenDark,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  deltaBadgeText: {
+    color: colors.green,
+    fontSize: 12,
+    fontWeight: "900",
+  },
+  chartBars: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: 6,
+    height: 106,
+  },
+  chartCol: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 4,
+  },
+  chartVal: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  chartTrack: {
+    width: "100%",
+    maxWidth: 24,
+    height: 68,
+    backgroundColor: colors.surface,
+    borderRadius: 5,
+    justifyContent: "flex-end",
+    overflow: "hidden",
+  },
+  chartFill: {
+    width: "100%",
+    backgroundColor: colors.green,
+    borderRadius: 5,
+  },
+  chartDate: {
+    color: colors.dim,
+    fontSize: 10,
+    fontWeight: "700",
   },
   errorText: {
     color: colors.red,

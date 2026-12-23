@@ -256,6 +256,8 @@ userRoutes.get("/:profileId/active-plan", async (c) => {
       currentWeek,
       totalDays: enrichedDays.length,
       completedThisWeek: completedThisWeek || 0,
+      isTemplate: Boolean(plan.isTemplate),
+      creatorId: plan.creatorId ?? null,
       status: "ACTIVE",
       startedAt: link.startedAt || link.joinedAt,
       days: enrichedDays,
@@ -289,7 +291,12 @@ userRoutes.get("/:profileId/today-workout", async (c) => {
 
   const jsDay = new Date().getDay();
   const isoWeekDay = jsDay === 0 ? 7 : jsDay;
-  const todayDay = days.find((d) => d.weekDay === isoWeekDay) || days[0];
+  const hasScheduledWeekDays = days.some((d) => d.weekDay != null);
+  const todayDay = hasScheduledWeekDays
+    ? days.find((d) => Number(d.weekDay) === isoWeekDay) || null
+    : days[0];
+
+  if (!todayDay) return c.json({ data: null });
 
   const { data: configs } = await sb
     .from("ExerciseConfigs")
@@ -459,6 +466,92 @@ userRoutes.post("/:profileId/plans", async (c) => {
   });
 
   return c.json({ message: "Tạo lịch tập cá nhân thành công", data: { planId: plan.planId } }, 201);
+});
+
+// PUT /api/user/:profileId/plans/:planId (update custom plan owned by user)
+userRoutes.put("/:profileId/plans/:planId", async (c) => {
+  const profileId = Number(c.req.param("profileId"));
+  const planId = Number(c.req.param("planId"));
+  const body = await c.req.json();
+  const sb = getSupabaseAdmin();
+
+  const { data: user } = await sb.from("GymUsers").select("accountId").eq("profileId", profileId).maybeSingle();
+  if (!user) return c.json({ message: "Không tìm thấy người dùng" }, 404);
+
+  const { data: existing } = await sb
+    .from("WorkoutPlans")
+    .select("planId, creatorId, isTemplate")
+    .eq("planId", planId)
+    .maybeSingle();
+  if (!existing) return c.json({ message: "Không tìm thấy lịch tập" }, 404);
+  if (existing.isTemplate || Number(existing.creatorId) !== Number(user.accountId)) {
+    return c.json({ message: "Bạn chỉ có thể chỉnh sửa lịch tập cá nhân do mình tạo" }, 403);
+  }
+
+  const { error: uErr } = await sb
+    .from("WorkoutPlans")
+    .update({
+      title: String(body.title || "").trim(),
+      description: body.description != null ? String(body.description).trim() : "",
+      level: body.level || "BEGINNER",
+      durationWeeks: Number(body.durationWeeks || 8),
+    })
+    .eq("planId", planId);
+  if (uErr) return c.json({ message: uErr.message || "Lỗi cập nhật lịch tập" }, 500);
+
+  if (Array.isArray(body.days)) {
+    await sb.from("WorkoutDays").delete().eq("planId", planId);
+    for (let i = 0; i < body.days.length; i++) {
+      const d = body.days[i];
+      const { data: dayRow } = await sb
+        .from("WorkoutDays")
+        .insert({
+          planId,
+          dayName: String(d.dayName || `Ngày ${i + 1}`).trim(),
+          order: i + 1,
+          weekDay: d.weekDay ?? null,
+        })
+        .select("dayId")
+        .single();
+      if (dayRow && Array.isArray(d.exercises)) {
+        const cfgRows = d.exercises.map((ex: any, idx: number) => ({
+          dayId: dayRow.dayId,
+          exerciseId: Number(ex.exerciseId),
+          sets: Number(ex.sets || 3),
+          reps: Number(ex.reps || 10),
+          restTime: Number(ex.restTime || 60),
+          order: idx + 1,
+        }));
+        if (cfgRows.length) await sb.from("ExerciseConfigs").insert(cfgRows);
+      }
+    }
+  }
+
+  return c.json({ message: "Cập nhật lịch tập cá nhân thành công", data: { planId } });
+});
+
+// DELETE /api/user/:profileId/plans/:planId (delete custom plan owned by user)
+userRoutes.delete("/:profileId/plans/:planId", async (c) => {
+  const profileId = Number(c.req.param("profileId"));
+  const planId = Number(c.req.param("planId"));
+  const sb = getSupabaseAdmin();
+
+  const { data: user } = await sb.from("GymUsers").select("accountId").eq("profileId", profileId).maybeSingle();
+  if (!user) return c.json({ message: "Không tìm thấy người dùng" }, 404);
+
+  const { data: existing } = await sb
+    .from("WorkoutPlans")
+    .select("planId, creatorId, isTemplate")
+    .eq("planId", planId)
+    .maybeSingle();
+  if (!existing) return c.json({ message: "Không tìm thấy lịch tập" }, 404);
+  if (existing.isTemplate || Number(existing.creatorId) !== Number(user.accountId)) {
+    return c.json({ message: "Bạn chỉ có thể xóa lịch tập cá nhân do mình tạo" }, 403);
+  }
+
+  const { error: dErr } = await sb.from("WorkoutPlans").delete().eq("planId", planId);
+  if (dErr) return c.json({ message: dErr.message || "Không thể xóa lịch tập" }, 500);
+  return c.json({ message: "Đã xóa lịch tập cá nhân", data: { deletedPlanId: planId } });
 });
 
 // Helper to load full WorkoutDetail
@@ -786,11 +879,42 @@ userRoutes.get("/:profileId/progress-summary", async (c) => {
     }
   }
 
+  // Tính chuỗi ngày tập liên tiếp thực tế (tính theo ngày duy nhất, neo ở hôm nay hoặc hôm qua)
+  const dayKeys = Array.from(
+    new Set(
+      list
+        .map((s) => (s.startTime ? new Date(s.startTime).toISOString().slice(0, 10) : ""))
+        .filter(Boolean)
+    )
+  ).sort((a, b) => b.localeCompare(a));
+
+  let currentStreak = 0;
+  if (dayKeys.length > 0) {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const yesterday = new Date();
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const yesterdayIso = yesterday.toISOString().slice(0, 10);
+
+    if (dayKeys[0] === todayIso || dayKeys[0] === yesterdayIso) {
+      currentStreak = 1;
+      let cursor = new Date(`${dayKeys[0]}T00:00:00.000Z`);
+      for (let i = 1; i < dayKeys.length; i++) {
+        cursor.setUTCDate(cursor.getUTCDate() - 1);
+        const expected = cursor.toISOString().slice(0, 10);
+        if (dayKeys[i] === expected) {
+          currentStreak++;
+        } else {
+          break;
+        }
+      }
+    }
+  }
+
   return c.json({
     data: {
       totalSessions: list.length,
       totalVolumeTon: Number((totalVolumeKg / 1000).toFixed(2)),
-      currentStreak: Math.min(list.length, 7),
+      currentStreak,
     },
   });
 });
@@ -812,26 +936,59 @@ userRoutes.get("/:profileId/personal-records", async (c) => {
 
   const { data: perf } = await sb
     .from("PerformedExercises")
-    .select("exerciseId, workoutSessionId, exercise:Exercises(name), sets:ExerciseSets(weight)")
+    .select("exerciseId, workoutSessionId, exercise:Exercises(name), sets:ExerciseSets(weight, reps)")
     .in("workoutSessionId", sessionIds);
 
-  const prMap = new Map<number, { exerciseId: number; exerciseName: string; maxWeight: number; latestWorkout: string }>();
+  const prMap = new Map<
+    number,
+    {
+      exerciseId: number;
+      exerciseName: string;
+      maxWeight: number;
+      maxReps: number;
+      e1rm: number;
+      latestWorkout: string;
+      achievedAt: string;
+    }
+  >();
   for (const p of perf || []) {
-    const maxSet = Math.max(0, ...((p as any).sets || []).map((s: any) => Number(s.weight || 0)));
-    if (maxSet <= 0) continue;
-    const prev = prMap.get(p.exerciseId);
+    const sets = (p as any).sets || [];
     const dt = sessionMap.get(p.workoutSessionId) || "";
-    if (!prev || maxSet > prev.maxWeight) {
-      prMap.set(p.exerciseId, {
-        exerciseId: p.exerciseId,
-        exerciseName: (p.exercise as any)?.name || "",
-        maxWeight: maxSet,
-        latestWorkout: dt,
-      });
+    for (const st of sets) {
+      const w = Number(st.weight || 0);
+      const r = Number(st.reps || 0);
+      if (w <= 0) continue;
+      const e1rm = r > 1 ? Number((w * (1 + r / 30)).toFixed(1)) : w;
+      const prev = prMap.get(p.exerciseId);
+      if (!prev) {
+        prMap.set(p.exerciseId, {
+          exerciseId: p.exerciseId,
+          exerciseName: (p.exercise as any)?.name || "",
+          maxWeight: w,
+          maxReps: r,
+          e1rm,
+          latestWorkout: dt,
+          achievedAt: dt,
+        });
+      } else {
+        if (w > prev.maxWeight || (w === prev.maxWeight && r > prev.maxReps)) {
+          prev.maxWeight = w;
+          prev.maxReps = r;
+          prev.achievedAt = dt;
+        }
+        if (e1rm > prev.e1rm) {
+          prev.e1rm = e1rm;
+        }
+        if (dt && (!prev.latestWorkout || dt > prev.latestWorkout)) {
+          prev.latestWorkout = dt;
+        }
+      }
     }
   }
 
-  return c.json({ data: Array.from(prMap.values()).sort((a, b) => b.maxWeight - a.maxWeight) });
+  return c.json({
+    data: Array.from(prMap.values()).sort((a, b) => b.e1rm - a.e1rm || b.maxWeight - a.maxWeight),
+  });
 });
 
 // GET /api/user/:profileId/workout-history

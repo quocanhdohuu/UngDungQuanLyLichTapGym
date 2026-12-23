@@ -9,6 +9,7 @@ import {
   FlatList,
   ActivityIndicator,
 } from "react-native";
+import { normalizeSearch } from "@/components/common/muscle-map";
 import { nutritionApi } from "@/services/nutrition-api";
 
 interface IngredientItem {
@@ -42,29 +43,35 @@ const CATEGORIES = [
 export function IngredientSearchModal({ visible, onClose, onSelect }: Props) {
   const [keyword, setKeyword] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
-  const [ingredients, setIngredients] = useState<IngredientItem[]>([]);
+  const [allIngredients, setAllIngredients] = useState<IngredientItem[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (visible) {
-      loadIngredients();
-    }
-  }, [visible, keyword, selectedCategory]);
-
-  const loadIngredients = async () => {
+    if (!visible) return;
+    let cancelled = false;
     setLoading(true);
-    try {
-      const data = await nutritionApi.searchIngredients(
-        keyword,
-        selectedCategory === "ALL" ? undefined : selectedCategory
-      );
-      setIngredients(data);
-    } catch (error) {
-      console.warn("Lỗi tải danh mục nguyên liệu:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+    nutritionApi
+      .searchIngredients("", selectedCategory === "ALL" ? undefined : selectedCategory)
+      .then((data) => {
+        if (!cancelled) setAllIngredients(Array.isArray(data) ? data : []);
+      })
+      .catch((error) => {
+        console.warn("Lỗi tải danh mục nguyên liệu:", error);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, selectedCategory]);
+
+  const qNorm = normalizeSearch(keyword.trim());
+  const ingredients = qNorm
+    ? allIngredients.filter((it) =>
+        normalizeSearch(`${it.nameVi} ${it.nameEn || ""} ${it.code}`).includes(qNorm)
+      )
+    : allIngredients;
 
   const handleChoose = (item: IngredientItem) => {
     const defaultGrams = Number(item.servingSizeGrams) || 100;

@@ -185,7 +185,8 @@ nutritionRoutes.post("/log-meal", async (c) => {
         return c.json({ message: "Định dạng danh sách nguyên liệu (items) không hợp lệ." }, 400);
       }
     }
-    if (!Array.isArray(items) || items.length === 0) {
+    const isQuickAdd = Boolean(body.quickAdd) && (!Array.isArray(items) || items.length === 0);
+    if (!isQuickAdd && (!Array.isArray(items) || items.length === 0)) {
       return c.json({ message: "Bữa ăn phải có ít nhất 1 nguyên liệu." }, 400);
     }
 
@@ -197,43 +198,52 @@ nutritionRoutes.post("/log-meal", async (c) => {
     }
 
     const sb = getSupabaseAdmin();
-    const ingredientIds = items.map((i: any) => Number(i.ingredientId)).filter(Boolean);
-    const { data: ingRows } = await sb
-      .from("NutritionIngredients")
-      .select("*")
-      .in("ingredientId", ingredientIds);
+    let totalKcal = Number(body.totalKcal || 0);
+    let totalProtein = Number(body.totalProtein || 0);
+    let totalCarb = Number(body.totalCarb || 0);
+    let totalFat = Number(body.totalFat || 0);
+    let preparedItems: any[] = [];
 
-    const ingMap = new Map((ingRows || []).map((r) => [r.ingredientId, r]));
+    if (!isQuickAdd) {
+      const ingredientIds = items.map((i: any) => Number(i.ingredientId)).filter(Boolean);
+      const { data: ingRows } = await sb
+        .from("NutritionIngredients")
+        .select("*")
+        .in("ingredientId", ingredientIds);
 
-    let totalKcal = 0;
-    let totalProtein = 0;
-    let totalCarb = 0;
-    let totalFat = 0;
+      const ingMap = new Map((ingRows || []).map((r) => [r.ingredientId, r]));
+      totalKcal = 0;
+      totalProtein = 0;
+      totalCarb = 0;
+      totalFat = 0;
 
-    const preparedItems = items.map((raw: any) => {
-      const ing = ingMap.get(Number(raw.ingredientId));
-      const grams = Number(raw.userFinalGrams ?? raw.grams ?? raw.estimatedGrams ?? 100);
-      const kcal = Number((grams * (ing ? Number(ing.kcalPerGram) : Number(raw.kcalPerGram || 0))).toFixed(2));
-      const protein = Number((grams * (ing ? Number(ing.proteinPerGram) : Number(raw.proteinPerGram || 0))).toFixed(2));
-      const carb = Number((grams * (ing ? Number(ing.carbPerGram) : Number(raw.carbPerGram || 0))).toFixed(2));
-      const fat = Number((grams * (ing ? Number(ing.fatPerGram) : Number(raw.fatPerGram || 0))).toFixed(2));
+      preparedItems = items.map((raw: any) => {
+        const ing = ingMap.get(Number(raw.ingredientId));
+        const grams = Number(raw.userFinalGrams ?? raw.grams ?? raw.estimatedGrams ?? 100);
+        const kcal = Number((grams * (ing ? Number(ing.kcalPerGram) : Number(raw.kcalPerGram || 0))).toFixed(2));
+        const protein = Number((grams * (ing ? Number(ing.proteinPerGram) : Number(raw.proteinPerGram || 0))).toFixed(2));
+        const carb = Number((grams * (ing ? Number(ing.carbPerGram) : Number(raw.carbPerGram || 0))).toFixed(2));
+        const fat = Number((grams * (ing ? Number(ing.fatPerGram) : Number(raw.fatPerGram || 0))).toFixed(2));
 
-      totalKcal += kcal;
-      totalProtein += protein;
-      totalCarb += carb;
-      totalFat += fat;
+        totalKcal += kcal;
+        totalProtein += protein;
+        totalCarb += carb;
+        totalFat += fat;
 
-      return {
-        ingredientId: Number(raw.ingredientId),
-        aiConfidence: raw.aiConfidence != null ? Number(raw.aiConfidence) : null,
-        aiEstimatedGrams: raw.aiEstimatedGrams != null ? Number(raw.aiEstimatedGrams) : null,
-        userFinalGrams: grams,
-        calculatedKcal: kcal,
-        calculatedProtein: protein,
-        calculatedCarb: carb,
-        calculatedFat: fat,
-      };
-    });
+        return {
+          ingredientId: Number(raw.ingredientId),
+          aiConfidence: raw.aiConfidence != null ? Number(raw.aiConfidence) : null,
+          aiEstimatedGrams: raw.aiEstimatedGrams != null ? Number(raw.aiEstimatedGrams) : null,
+          userFinalGrams: grams,
+          calculatedKcal: kcal,
+          calculatedProtein: protein,
+          calculatedCarb: carb,
+          calculatedFat: fat,
+        };
+      });
+    } else if (totalKcal <= 0 && totalProtein <= 0 && totalCarb <= 0 && totalFat <= 0) {
+      return c.json({ message: "Vui lòng nhập lượng Kcal hoặc Macro lớn hơn 0." }, 400);
+    }
 
     const mealDate = (body.mealDate as string) || new Date().toISOString().slice(0, 10);
     const mealType = (body.mealType as string) || "LUNCH";
@@ -258,8 +268,10 @@ nutritionRoutes.post("/log-meal", async (c) => {
       return c.json({ message: "Không thể lưu nhật ký bữa ăn: " + logErr?.message }, 500);
     }
 
-    const itemsToInsert = preparedItems.map((it) => ({ ...it, mealLogId: mealLog.mealLogId }));
-    await sb.from("NutritionMealLogItems").insert(itemsToInsert);
+    if (preparedItems.length > 0) {
+      const itemsToInsert = preparedItems.map((it) => ({ ...it, mealLogId: mealLog.mealLogId }));
+      await sb.from("NutritionMealLogItems").insert(itemsToInsert);
+    }
 
     return c.json({ message: "Đã lưu nhật ký bữa ăn thành công", data: mealLog }, 201);
   } catch (err) {
@@ -331,6 +343,13 @@ function validateIngredientBody(body: Record<string, unknown> = {}) {
   };
 }
 
+const normalizeVi = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase();
+
 // 3. GET /api/nutrition/ingredients
 nutritionRoutes.get("/ingredients", async (c) => {
   const search = (c.req.query("q") || c.req.query("search") || "").trim();
@@ -342,11 +361,18 @@ nutritionRoutes.get("/ingredients", async (c) => {
   if (category && category !== "ALL") query = query.eq("category", category);
   if (aiParam === "true" || aiParam === "1") query = query.eq("isAiSupported", true);
   if (aiParam === "false" || aiParam === "0") query = query.eq("isAiSupported", false);
-  if (search) query = query.or(`nameVi.ilike.%${search}%,nameEn.ilike.%${search}%,code.ilike.%${search}%`);
 
   const { data, error } = await query;
   if (error) return c.json({ message: error.message }, 500);
-  return c.json({ status: "success", total: (data || []).length, data: data || [] });
+
+  const qNorm = normalizeVi(search);
+  const filtered = qNorm
+    ? (data || []).filter((item: any) =>
+        normalizeVi(`${item.nameVi || ""} ${item.nameEn || ""} ${item.code || ""}`).includes(qNorm)
+      )
+    : data || [];
+
+  return c.json({ status: "success", total: filtered.length, data: filtered });
 });
 
 nutritionRoutes.post("/ingredients", async (c) => {
@@ -448,6 +474,60 @@ nutritionRoutes.get("/daily-summary", async (c) => {
   });
 });
 
+// 4b. GET /api/nutrition/range-summary?profileId=...&endDate=YYYY-MM-DD&days=7
+nutritionRoutes.get("/range-summary", async (c) => {
+  const tokenProfileId = await getOptionalProfileId(c);
+  const profileId = tokenProfileId || Number(c.req.query("profileId"));
+  const endDate = c.req.query("endDate") || new Date().toISOString().slice(0, 10);
+  const days = Math.min(31, Math.max(1, Number(c.req.query("days") || 7)));
+
+  if (!profileId) return c.json({ message: "Thiếu profileId" }, 400);
+
+  const end = new Date(`${endDate}T00:00:00.000Z`);
+  const dateList: string[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(end);
+    d.setUTCDate(end.getUTCDate() - i);
+    dateList.push(d.toISOString().slice(0, 10));
+  }
+  const startDate = dateList[0];
+
+  const sb = getSupabaseAdmin();
+  const { data: meals, error } = await sb
+    .from("NutritionMealLogs")
+    .select("mealDate, totalKcal, totalProtein, totalCarb, totalFat")
+    .eq("profileId", profileId)
+    .gte("mealDate", startDate)
+    .lte("mealDate", endDate);
+
+  if (error) return c.json({ message: error.message }, 500);
+
+  const byDate = new Map(
+    dateList.map((dt) => [
+      dt,
+      { date: dt, totalKcal: 0, totalProtein: 0, totalCarb: 0, totalFat: 0, totalMeals: 0 },
+    ])
+  );
+  for (const m of meals || []) {
+    const bucket = byDate.get(String(m.mealDate).slice(0, 10));
+    if (!bucket) continue;
+    bucket.totalKcal = Number((bucket.totalKcal + Number(m.totalKcal || 0)).toFixed(1));
+    bucket.totalProtein = Number((bucket.totalProtein + Number(m.totalProtein || 0)).toFixed(1));
+    bucket.totalCarb = Number((bucket.totalCarb + Number(m.totalCarb || 0)).toFixed(1));
+    bucket.totalFat = Number((bucket.totalFat + Number(m.totalFat || 0)).toFixed(1));
+    bucket.totalMeals += 1;
+  }
+
+  return c.json({
+    status: "success",
+    data: {
+      startDate,
+      endDate,
+      days: dateList.map((dt) => byDate.get(dt)!),
+    },
+  });
+});
+
 // 5. GET /api/nutrition/meal/:mealLogId
 nutritionRoutes.get("/meal/:mealLogId", async (c) => {
   const mealLogId = Number(c.req.param("mealLogId"));
@@ -461,6 +541,94 @@ nutritionRoutes.get("/meal/:mealLogId", async (c) => {
   if (error) return c.json({ message: error.message }, 500);
   if (!data) return c.json({ message: "Không tìm thấy bữa ăn" }, 404);
   return c.json({ data });
+});
+
+// 5b. PUT /api/nutrition/meal/:mealLogId (sửa bữa ăn đã lưu)
+nutritionRoutes.put("/meal/:mealLogId", async (c) => {
+  try {
+    const mealLogId = Number(c.req.param("mealLogId"));
+    if (!Number.isInteger(mealLogId) || mealLogId <= 0) {
+      return c.json({ message: "mealLogId không hợp lệ" }, 400);
+    }
+    const body = await c.req.json();
+    const sb = getSupabaseAdmin();
+
+    const { data: existing } = await sb
+      .from("NutritionMealLogs")
+      .select("mealLogId, profileId, mealType, mealDate, note")
+      .eq("mealLogId", mealLogId)
+      .maybeSingle();
+    if (!existing) return c.json({ message: "Không tìm thấy bữa ăn để cập nhật" }, 404);
+
+    const items = Array.isArray(body.items) ? body.items : null;
+    let totalKcal = Number(body.totalKcal ?? 0);
+    let totalProtein = Number(body.totalProtein ?? 0);
+    let totalCarb = Number(body.totalCarb ?? 0);
+    let totalFat = Number(body.totalFat ?? 0);
+    let preparedItems: any[] = [];
+
+    if (items && items.length > 0) {
+      const ingredientIds = items.map((i: any) => Number(i.ingredientId)).filter(Boolean);
+      const { data: ingRows } = await sb
+        .from("NutritionIngredients")
+        .select("*")
+        .in("ingredientId", ingredientIds);
+      const ingMap = new Map((ingRows || []).map((r) => [r.ingredientId, r]));
+
+      totalKcal = 0;
+      totalProtein = 0;
+      totalCarb = 0;
+      totalFat = 0;
+      preparedItems = items.map((raw: any) => {
+        const ing = ingMap.get(Number(raw.ingredientId));
+        const grams = Number(raw.userFinalGrams ?? raw.grams ?? 100);
+        const kcal = Number((grams * (ing ? Number(ing.kcalPerGram) : Number(raw.kcalPerGram || 0))).toFixed(2));
+        const protein = Number((grams * (ing ? Number(ing.proteinPerGram) : Number(raw.proteinPerGram || 0))).toFixed(2));
+        const carb = Number((grams * (ing ? Number(ing.carbPerGram) : Number(raw.carbPerGram || 0))).toFixed(2));
+        const fat = Number((grams * (ing ? Number(ing.fatPerGram) : Number(raw.fatPerGram || 0))).toFixed(2));
+
+        totalKcal += kcal;
+        totalProtein += protein;
+        totalCarb += carb;
+        totalFat += fat;
+
+        return {
+          mealLogId,
+          ingredientId: Number(raw.ingredientId),
+          aiConfidence: raw.aiConfidence != null ? Number(raw.aiConfidence) : null,
+          aiEstimatedGrams: raw.aiEstimatedGrams != null ? Number(raw.aiEstimatedGrams) : null,
+          userFinalGrams: grams,
+          calculatedKcal: kcal,
+          calculatedProtein: protein,
+          calculatedCarb: carb,
+          calculatedFat: fat,
+        };
+      });
+
+      await sb.from("NutritionMealLogItems").delete().eq("mealLogId", mealLogId);
+      await sb.from("NutritionMealLogItems").insert(preparedItems);
+    }
+
+    const { data: updated, error: uErr } = await sb
+      .from("NutritionMealLogs")
+      .update({
+        mealType: body.mealType || existing.mealType,
+        mealDate: body.mealDate || existing.mealDate,
+        note: body.note !== undefined ? body.note || null : existing.note,
+        totalKcal: Number(totalKcal.toFixed(2)),
+        totalProtein: Number(totalProtein.toFixed(2)),
+        totalCarb: Number(totalCarb.toFixed(2)),
+        totalFat: Number(totalFat.toFixed(2)),
+      })
+      .eq("mealLogId", mealLogId)
+      .select("*")
+      .single();
+
+    if (uErr) return c.json({ message: uErr.message }, 500);
+    return c.json({ message: "Đã cập nhật bữa ăn thành công", data: updated });
+  } catch (err) {
+    return c.json({ message: err instanceof Error ? err.message : "Lỗi cập nhật bữa ăn" }, 500);
+  }
 });
 
 // 6. DELETE /api/nutrition/meal/:mealLogId

@@ -11,7 +11,9 @@ import {
   formatNumber,
   userApi,
 } from "@/services/user-api";
+import { categoriesFor, MuscleCategory, muscleCategories, normalizeSearch } from "@/components/common/muscle-map";
 import { showToast } from "@/components/common/toast";
+import { SetTag, userPreferences } from "@/services/user-preferences";
 import { OfflineStatus, workoutOffline } from "@/services/workout-offline";
 import { useEvent } from "expo";
 import { Image } from "expo-image";
@@ -316,6 +318,14 @@ function AlternativePicker({
   );
 }
 
+const SET_TAG_ORDER: SetTag[] = ["N", "W", "D", "F"];
+const SET_TAG_META: Record<SetTag, { label: string; color: string; bg: string; desc: string }> = {
+  N: { label: "N", color: "#8CFF2E", bg: "#1A2E14", desc: "Hiệp chính" },
+  W: { label: "W", color: "#38BDF8", bg: "#132936", desc: "Khởi động" },
+  D: { label: "D", color: "#FBBF24", bg: "#2E2411", desc: "Drop-set" },
+  F: { label: "F", color: "#FF6D35", bg: "#331A12", desc: "Tới ngưỡng" },
+};
+
 function SetRow({
   number,
   saved,
@@ -324,6 +334,9 @@ function SetRow({
   busy,
   weight,
   reps,
+  tag = "N",
+  onCycleTag,
+  onCopyPrevious,
   onChangeWeight,
   onChangeReps,
   onSave,
@@ -336,6 +349,9 @@ function SetRow({
   busy: boolean;
   weight: string;
   reps: string;
+  tag?: SetTag;
+  onCycleTag: () => void;
+  onCopyPrevious?: () => void;
   onChangeWeight: (value: string) => void;
   onChangeReps: (value: string) => void;
   onSave: (weight: number, reps: number) => void;
@@ -354,6 +370,18 @@ function SetRow({
     count <= 10000;
   const unchanged = !!saved && kg === Number(saved.weight) && count === Number(saved.reps);
   const isDirtyDraft = valid && !unchanged;
+  const tagMeta = SET_TAG_META[tag];
+
+  const stepWeight = (delta: number) => {
+    const base = Number.isFinite(kg) && weight.trim() ? kg : 0;
+    const next = Math.max(0, Math.min(9999.99, Math.round((base + delta) * 100) / 100));
+    onChangeWeight(String(next));
+  };
+  const stepReps = (delta: number) => {
+    const base = Number.isInteger(count) && reps.trim() ? count : target;
+    const next = Math.max(1, Math.min(10000, base + delta));
+    onChangeReps(String(next));
+  };
 
   return (
     <View
@@ -364,12 +392,24 @@ function SetRow({
       ]}
     >
       <View style={workoutStyle.columns}>
-        <Text accessibilityLabel={"Hiệp " + number} style={[ui.accent, { width: 30, textAlign: "center" }]}>
-          {number}
-        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Loại hiệp ${number}: ${tagMeta.desc}`}
+          onPress={onCycleTag}
+          style={[workoutStyle.tagBadge, { backgroundColor: tagMeta.bg, borderColor: tagMeta.color }]}
+        >
+          <Text style={[workoutStyle.tagText, { color: tagMeta.color }]}>
+            {tag === "N" ? String(number) : tagMeta.label}
+          </Text>
+        </Pressable>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <Text style={ui.text}>{target} lần</Text>
+            {tag !== "N" && (
+              <Text style={{ color: tagMeta.color, fontSize: 10, fontWeight: "800" }}>
+                {tagMeta.desc}
+              </Text>
+            )}
             {isDirtyDraft && <Text style={workoutStyle.draftBadge}>Chưa lưu</Text>}
             {unchanged && <Text style={workoutStyle.savedBadge}>Đã lưu</Text>}
           </View>
@@ -411,15 +451,37 @@ function SetRow({
           <Text style={{ color: unchanged ? "#10200C" : "#8CFF2E", fontSize: 18, fontWeight: "900" }}>✓</Text>
         </Pressable>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={"Xóa hiệp " + number}
-        disabled={busy}
-        onPress={onDelete}
-        style={{ alignSelf: "flex-end", minHeight: 32, justifyContent: "center" }}
-      >
-        <Text style={workoutStyle.previous}>Xóa hiệp</Text>
-      </Pressable>
+
+      <View style={workoutStyle.quickRow}>
+        <View style={workoutStyle.stepperGroup}>
+          <Pressable disabled={busy} onPress={() => stepWeight(-2.5)} style={workoutStyle.miniBtn}>
+            <Text style={workoutStyle.miniBtnText}>-2.5kg</Text>
+          </Pressable>
+          <Pressable disabled={busy} onPress={() => stepWeight(2.5)} style={workoutStyle.miniBtn}>
+            <Text style={workoutStyle.miniBtnText}>+2.5kg</Text>
+          </Pressable>
+          <Pressable disabled={busy} onPress={() => stepReps(-1)} style={workoutStyle.miniBtn}>
+            <Text style={workoutStyle.miniBtnText}>-1</Text>
+          </Pressable>
+          <Pressable disabled={busy} onPress={() => stepReps(1)} style={workoutStyle.miniBtn}>
+            <Text style={workoutStyle.miniBtnText}>+1</Text>
+          </Pressable>
+          {onCopyPrevious && (
+            <Pressable disabled={busy} onPress={onCopyPrevious} style={workoutStyle.miniBtn}>
+              <Text style={[workoutStyle.miniBtnText, { color: "#8CFF2E" }]}>Chép trên</Text>
+            </Pressable>
+          )}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={"Xóa hiệp " + number}
+          disabled={busy}
+          onPress={onDelete}
+          hitSlop={6}
+        >
+          <Text style={workoutStyle.previous}>Xóa</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -435,6 +497,8 @@ function ExercisePanel({
   onSwitchExercise,
   startRest,
   saveDraftsRef,
+  setTags,
+  onCycleSetTag,
 }: {
   exercise: PlanExercise;
   session: WorkoutDetail;
@@ -446,6 +510,8 @@ function ExercisePanel({
   onSwitchExercise: (replacement: Pick<ExerciseAlternative, "exerciseId" | "name">) => Promise<void>;
   startRest: (seconds: number) => void;
   saveDraftsRef?: React.MutableRefObject<(() => Promise<void>) | null>;
+  setTags: Record<string, SetTag>;
+  onCycleSetTag: (exerciseId: number, setNumber: number) => void;
 }) {
   const performed = selectedExercise(session, exercise.exerciseId);
   const activeExercise = performed || exercise;
@@ -632,6 +698,33 @@ function ExercisePanel({
   });
 
   const [showTechnique, setShowTechnique] = useState(false);
+  const [personalNote, setPersonalNote] = useState("");
+  const [noteLoaded, setNoteLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    userPreferences.getExerciseNote(activeExercise.exerciseId).then((savedNote) => {
+      if (active) {
+        setPersonalNote(savedNote);
+        setNoteLoaded(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeExercise.exerciseId]);
+
+  const bestPrev = (prevPerf || []).reduce<PreviousPerformance | null>((best, s) => {
+    if (!best) return s;
+    const sw = Number(s.weight || 0);
+    const bw = Number(best.weight || 0);
+    if (sw > bw || (sw === bw && Number(s.reps || 0) > Number(best.reps || 0))) return s;
+    return best;
+  }, null);
+  const overloadHint =
+    bestPrev && Number(bestPrev.weight || 0) > 0
+      ? `Buổi trước: ${formatNumber(bestPrev.weight)}kg × ${bestPrev.reps ?? "—"} → Gợi ý hôm nay: ${formatNumber(Number(bestPrev.weight) + 2.5)}kg × ${Math.max(1, Number(bestPrev.reps || exercise.reps) - 2)}–${bestPrev.reps || exercise.reps} hoặc tăng +1 rep`
+      : null;
   const instructions = guide.data?.instructions || activeExercise.instructions || exercise.instructions;
   const cautions = guide.data?.cautions || activeExercise.cautions || exercise.cautions;
   const steps =
@@ -758,8 +851,30 @@ function ExercisePanel({
         {performed?.isCompleted && <Text style={ui.accent}>✓ Đã hoàn thành bài</Text>}
       </View>
 
+      {overloadHint && (
+        <View style={workoutStyle.overloadBox}>
+          <Text style={workoutStyle.overloadText}>📈 {overloadHint}</Text>
+        </View>
+      )}
+
+      {noteLoaded && (
+        <View style={workoutStyle.noteBox}>
+          <Text style={workoutStyle.noteLabel}>📝 Ghi chú cá nhân (tự lưu cho buổi sau):</Text>
+          <TextInput
+            value={personalNote}
+            onChangeText={(val) => {
+              setPersonalNote(val);
+              void userPreferences.setExerciseNote(activeExercise.exerciseId, val);
+            }}
+            placeholder="Vd: Ghế nấc 3, dây cáp mức 5, vai trái hơi căng..."
+            placeholderTextColor="#78847B"
+            style={workoutStyle.noteInput}
+          />
+        </View>
+      )}
+
       <View style={workoutStyle.columns}>
-        <Text style={[workoutStyle.label, { width: 30 }]}>HIỆP</Text>
+        <Text style={[workoutStyle.label, { width: 32 }]}>LOẠI</Text>
         <Text style={[workoutStyle.label, { flex: 1 }]}>MỤC TIÊU / PREV</Text>
         <Text style={[workoutStyle.label, { width: 56 }]}>KG</Text>
         <Text style={[workoutStyle.label, { width: 56 }]}>REPS</Text>
@@ -767,11 +882,15 @@ function ExercisePanel({
       </View>
 
       {/* Hiển thị danh sách các hiệp LUÔN LUÔN hiển thị, không bị ẩn khi mất mạng! */}
-      {numbers.map(number => {
+      {numbers.map((number, idx) => {
         const prev = prevPerf?.find(s => s.setNumber === number) || prevPerf?.[0];
         const saved = performed?.sets.find(set => set.setNumber === number);
         const fallbackWeight = prev?.weight != null ? String(Number(prev.weight)) : "";
         const fallbackReps = prev?.reps != null ? String(prev.reps) : String(exercise.reps);
+        const prevSetNum = idx > 0 ? numbers[idx - 1] : null;
+        const prevRowDraft = prevSetNum != null ? drafts[prevSetNum] : null;
+        const prevRowSaved = prevSetNum != null ? performed?.sets.find(s => s.setNumber === prevSetNum) : null;
+        const currentTag = setTags[`${activeExercise.exerciseId}:${number}`] || "N";
 
         return (
           <SetRow
@@ -781,6 +900,22 @@ function ExercisePanel({
             previous={prev}
             target={exercise.reps}
             busy={busy}
+            tag={currentTag}
+            onCycleTag={() => onCycleSetTag(activeExercise.exerciseId, number)}
+            onCopyPrevious={
+              prevSetNum != null
+                ? () => {
+                    const copyW =
+                      prevRowDraft?.weight?.trim() ||
+                      (prevRowSaved?.weight != null ? String(Number(prevRowSaved.weight)) : "");
+                    const copyR =
+                      prevRowDraft?.reps?.trim() ||
+                      (prevRowSaved?.reps != null ? String(prevRowSaved.reps) : String(exercise.reps));
+                    if (copyW) handleChangeWeight(number, copyW);
+                    if (copyR) handleChangeReps(number, copyR);
+                  }
+                : undefined
+            }
             weight={
               drafts[number]?.weight ??
               (saved?.weight != null ? String(Number(saved.weight)) : fallbackWeight)
@@ -878,6 +1013,78 @@ export default function WorkoutScreen() {
   const [restDuration, setRestDuration] = useState(60);
   const restNotifiedRef = useRef(false);
   const [confirm, setConfirm] = useState<"complete" | "cancel" | null>(null);
+  const [setTags, setSetTags] = useState<Record<string, SetTag>>({});
+  const [extraOpen, setExtraOpen] = useState(false);
+  const [extraSearch, setExtraSearch] = useState("");
+  const [extraMuscle, setExtraMuscle] = useState<"Tất cả" | MuscleCategory>("Tất cả");
+  const [extraLibrary, setExtraLibrary] = useState<any[]>([]);
+  const [summaryModal, setSummaryModal] = useState<{
+    sessionId: number;
+    durationSec: number;
+    volumeTon: number;
+    completedCount: number;
+    totalCount: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (session?.workoutSessionId) {
+      userPreferences.getSetTags(session.workoutSessionId).then(setSetTags).catch(() => {});
+    }
+  }, [session?.workoutSessionId]);
+
+  const handleCycleSetTag = async (exerciseId: number, setNumber: number) => {
+    if (!session) return;
+    const key = `${exerciseId}:${setNumber}`;
+    const current = setTags[key] || "N";
+    const next = SET_TAG_ORDER[(SET_TAG_ORDER.indexOf(current) + 1) % SET_TAG_ORDER.length];
+    const updated = await userPreferences.setSetTag(session.workoutSessionId, exerciseId, setNumber, next);
+    setSetTags({ ...updated });
+  };
+
+  const openExtraPicker = async () => {
+    setExtraOpen(true);
+    setExtraSearch("");
+    setExtraMuscle("Tất cả");
+    if (!extraLibrary.length) {
+      const lib = await userApi.library().catch(() => []);
+      setExtraLibrary(Array.isArray(lib) ? lib : []);
+    }
+  };
+
+  const handleAddExtraExercise = async (ex: any) => {
+    const baseSession = sessionRef.current || session;
+    if (!baseSession) return;
+    const alreadyExists = baseSession.prescription.some((p) => p.exerciseId === ex.exerciseId);
+    if (alreadyExists) {
+      showToast("Bài tập này đã có trong buổi tập.", "info");
+      setExtraOpen(false);
+      return;
+    }
+    const newConfig: PlanExercise = {
+      configId: -Date.now(),
+      exerciseId: ex.exerciseId,
+      exerciseName: ex.name,
+      instructions: ex.instructions || null,
+      cautions: ex.cautions || null,
+      sets: 3,
+      reps: 10,
+      restTime: 60,
+      primaryMuscles: ex.primaryMuscles || null,
+      equipment: ex.equipment || null,
+      preview: ex.preview || null,
+      media: ex.media || [],
+    };
+    const nextSession: WorkoutDetail = {
+      ...baseSession,
+      prescription: [...baseSession.prescription, newConfig],
+    };
+    sessionRef.current = nextSession;
+    setSession(nextSession);
+    void workoutOffline.saveCachedSession(nextSession);
+    setIndex(nextSession.prescription.length - 1);
+    setExtraOpen(false);
+    showToast(`Đã thêm "${ex.name}" vào buổi tập!`, "success");
+  };
 
   // Đăng ký trạng thái mạng và sync
   useEffect(() => {
@@ -1203,7 +1410,13 @@ export default function WorkoutScreen() {
   const restProgress = restDuration > 0 ? Math.min(100, Math.max(0, Math.round((rest / restDuration) * 100))) : 0;
   const volume =
     session?.exercises.reduce(
-      (total, item) => total + item.sets.reduce((sum, set) => sum + Number(set.weight || 0) * Number(set.reps || 0), 0),
+      (total, item) =>
+        total +
+        item.sets.reduce((sum, set) => {
+          const tag = setTags[`${item.exerciseId}:${set.setNumber}`] || "N";
+          if (tag === "W") return sum; // Không tính hiệp khởi động vào Working Volume
+          return sum + Number(set.weight || 0) * Number(set.reps || 0);
+        }, 0),
       0
     ) || 0;
   const hasSets = Boolean(session?.exercises.some(item => item.sets.length) || saveDraftsRef.current);
@@ -1354,6 +1567,13 @@ export default function WorkoutScreen() {
                     </Pressable>
                   );
                 })}
+                <Pressable
+                  disabled={busy}
+                  onPress={() => void openExtraPicker()}
+                  style={[workoutStyle.jumpChip, { borderColor: "#2C5923", backgroundColor: "#142412" }]}
+                >
+                  <Text style={[workoutStyle.jumpChipText, { color: "#8CFF2E" }]}>＋ Bài phát sinh</Text>
+                </Pressable>
               </ScrollView>
             )}
           </View>
@@ -1376,6 +1596,8 @@ export default function WorkoutScreen() {
               onCompleteExercise={handleCompleteExercise}
               onSwitchExercise={handleSwitchExercise}
               saveDraftsRef={saveDraftsRef}
+              setTags={setTags}
+              onCycleSetTag={(exId, setNum) => void handleCycleSetTag(exId, setNum)}
               startRest={seconds => {
                 const started = Date.now();
                 const safeSecs = Math.max(15, seconds || 60);
@@ -1459,7 +1681,13 @@ export default function WorkoutScreen() {
                       await userApi.completeSession(session.workoutSessionId);
                       await workoutOffline.clearCachedSession();
                       setConfirm(null);
-                      router.replace({ pathname: "/history/[id]", params: { id: session.workoutSessionId } });
+                      setSummaryModal({
+                        sessionId: session.workoutSessionId,
+                        durationSec: elapsed,
+                        volumeTon: Number((volume / 1000).toFixed(2)),
+                        completedCount,
+                        totalCount: prescription.length,
+                      });
                     } catch {
                       await workoutOffline.enqueueAction("COMPLETE_SESSION", {
                         workoutSessionId: session.workoutSessionId,
@@ -1499,6 +1727,109 @@ export default function WorkoutScreen() {
           onPress={() => router.replace({ pathname: "/history/[id]", params: { id: session.workoutSessionId } })}
         />
       )}
+
+      {/* Modal thêm bài tập phát sinh ngoài lịch */}
+      <Modal visible={extraOpen} animationType="slide" onRequestClose={() => setExtraOpen(false)}>
+        <Page title="Thêm bài tập phát sinh" onBack={() => setExtraOpen(false)}>
+          <TextInput
+            value={extraSearch}
+            onChangeText={setExtraSearch}
+            placeholder="Tìm bài tập (vd: plank, cuon tay...)"
+            placeholderTextColor="#9EA7AA"
+            style={[ui.input, { marginBottom: 4 }]}
+          />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+            {(["Tất cả", ...muscleCategories] as const).map((cat) => {
+              const active = extraMuscle === cat;
+              return (
+                <Pressable
+                  key={cat}
+                  onPress={() => setExtraMuscle(cat)}
+                  style={[workoutStyle.jumpChip, active && workoutStyle.jumpChipActive]}
+                >
+                  <Text style={[workoutStyle.jumpChipText, active && { color: "#0D1508", fontWeight: "900" }]}>
+                    {cat}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          {extraLibrary
+            .filter((ex) => {
+              const matchCat = extraMuscle === "Tất cả" || categoriesFor(ex.primaryMuscles).includes(extraMuscle);
+              const q = normalizeSearch(extraSearch.trim());
+              const matchQ = !q || normalizeSearch(`${ex.name} ${ex.primaryMuscles || ""} ${ex.equipment || ""}`).includes(q);
+              return matchCat && matchQ;
+            })
+            .map((ex) => (
+              <Pressable
+                key={ex.exerciseId}
+                onPress={() => void handleAddExtraExercise(ex)}
+                style={workoutStyle.extraCard}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={ui.heading}>{ex.name}</Text>
+                  <Text style={ui.muted}>
+                    {[ex.primaryMuscles || "Chưa phân nhóm", ex.equipment || "—"].join(" • ")}
+                  </Text>
+                </View>
+                <Text style={ui.accent}>＋ Thêm</Text>
+              </Pressable>
+            ))}
+        </Page>
+      </Modal>
+
+      {/* Post-Workout Summary Modal */}
+      <Modal visible={summaryModal !== null} transparent animationType="fade">
+        <View style={ui.overlay}>
+          <View style={[ui.card, { maxWidth: 420, width: "100%", alignSelf: "center", gap: 14 }]}>
+            <Text style={{ fontSize: 36, textAlign: "center" }}>🎉</Text>
+            <Text style={[ui.title, { textAlign: "center", fontSize: 22 }]}>
+              Hoàn thành buổi tập!
+            </Text>
+            <Text style={[ui.muted, { textAlign: "center" }]}>
+              Tuyệt vời! Đừng quên bù nước và nạp Protein trong 1–2 giờ tới để phục hồi cơ bắp tốt nhất.
+            </Text>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <View style={workoutStyle.summaryStat}>
+                <Text style={ui.muted}>Thời gian</Text>
+                <Text style={[ui.accent, { fontSize: 16 }]}>
+                  {summaryModal ? `${Math.max(1, Math.round(summaryModal.durationSec / 60))}p` : "—"}
+                </Text>
+              </View>
+              <View style={workoutStyle.summaryStat}>
+                <Text style={ui.muted}>Working Vol</Text>
+                <Text style={[ui.accent, { fontSize: 16 }]}>
+                  {summaryModal ? `${summaryModal.volumeTon}T` : "—"}
+                </Text>
+              </View>
+              <View style={workoutStyle.summaryStat}>
+                <Text style={ui.muted}>Bài xong</Text>
+                <Text style={[ui.accent, { fontSize: 16 }]}>
+                  {summaryModal ? `${summaryModal.completedCount}/${summaryModal.totalCount}` : "—"}
+                </Text>
+              </View>
+            </View>
+            <Button
+              title="📸 Ghi nhận bữa Post-workout"
+              onPress={() => {
+                setSummaryModal(null);
+                router.replace("/nutrition" as any);
+              }}
+            />
+            <Button
+              title="Xem chi tiết buổi tập"
+              secondary
+              onPress={() => {
+                const sid = summaryModal?.sessionId;
+                setSummaryModal(null);
+                if (sid) router.replace({ pathname: "/history/[id]", params: { id: sid } });
+                else router.replace("/progress");
+              }}
+            />
+          </View>
+        </View>
+      </Modal>
     </Page>
   );
 }
@@ -1568,6 +1899,95 @@ const workoutStyle = StyleSheet.create({
     color: "#E4E8E3",
     fontSize: 12,
     fontWeight: "700",
+  },
+  tagBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tagText: {
+    fontSize: 12,
+    fontWeight: "900",
+  },
+  quickRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 7,
+    gap: 6,
+  },
+  stepperGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 5,
+    flex: 1,
+  },
+  miniBtn: {
+    backgroundColor: "#242C29",
+    borderRadius: 7,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: "#313B35",
+  },
+  miniBtnText: {
+    color: "#D5DDD4",
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  overloadBox: {
+    backgroundColor: "#142116",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#28492A",
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  overloadText: {
+    color: "#A7F3B5",
+    fontSize: 12,
+    fontWeight: "700",
+    lineHeight: 17,
+  },
+  noteBox: {
+    backgroundColor: "#171C1E",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#2A3133",
+    padding: 10,
+    gap: 5,
+  },
+  noteLabel: {
+    color: "#A6B0A9",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  noteInput: {
+    color: "#EEF0ED",
+    fontSize: 13,
+    paddingVertical: 2,
+  },
+  extraCard: {
+    backgroundColor: "#1B1F20",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#2A3133",
+    padding: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  summaryStat: {
+    flex: 1,
+    backgroundColor: "#202628",
+    borderRadius: 10,
+    padding: 10,
+    alignItems: "center",
+    gap: 3,
   },
   input: {
     width: 56,

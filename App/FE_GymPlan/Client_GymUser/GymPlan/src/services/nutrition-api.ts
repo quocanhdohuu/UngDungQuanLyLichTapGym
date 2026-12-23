@@ -47,6 +47,29 @@ export interface MealLogPayload {
   imageUrl?: string | null;
   note?: string | null;
   items: MealLogItemPayload[];
+  quickAdd?: boolean;
+  totalKcal?: number;
+  totalProtein?: number;
+  totalCarb?: number;
+  totalFat?: number;
+}
+
+export interface RangeSummaryDay {
+  date: string;
+  totalKcal: number;
+  totalProtein: number;
+  totalCarb: number;
+  totalFat: number;
+  totalMeals: number;
+}
+
+export interface RangeSummaryResponse {
+  status: string;
+  data: {
+    startDate: string;
+    endDate: string;
+    days: RangeSummaryDay[];
+  };
 }
 
 export interface NutritionSummary {
@@ -260,6 +283,53 @@ export const nutritionApi = {
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || "Lỗi tìm kiếm nguyên liệu");
     return data.data || [];
+  },
+
+  /**
+   * Sửa bữa ăn đã lưu
+   */
+  updateMeal: async (mealLogId: number, payload: Partial<MealLogPayload>): Promise<any> => {
+    const session = getAuthSession();
+    const response = await fetch(`${API_BASE_URL}/api/nutrition/meal/${mealLogId}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        ...(session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Lỗi cập nhật bữa ăn");
+    return data;
+  },
+
+  /**
+   * Lấy tổng hợp dinh dưỡng theo khoảng nhiều ngày (vd 7 ngày)
+   */
+  getRangeSummary: async (
+    profileId: number,
+    days = 7,
+    endDate?: string
+  ): Promise<RangeSummaryResponse> => {
+    const session = getAuthSession();
+    const query = new URLSearchParams({
+      profileId: String(profileId),
+      days: String(days),
+      ...(endDate ? { endDate } : {}),
+    });
+
+    const response = await fetch(`${API_BASE_URL}/api/nutrition/range-summary?${query.toString()}`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        ...(session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {}),
+      },
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Lỗi lấy thống kê dinh dưỡng");
+    return data as RangeSummaryResponse;
   },
 
   /**

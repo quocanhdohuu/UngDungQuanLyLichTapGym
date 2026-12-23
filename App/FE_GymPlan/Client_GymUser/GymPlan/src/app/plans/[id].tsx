@@ -1,4 +1,6 @@
+import { Confirm, useAction } from "@/components/common/flow-ui";
 import { DataState } from "@/components/common/data-state";
+import { showToast } from "@/components/common/toast";
 import { colors, styles } from "@/components/plans/plan-styles";
 import { RoutineCard, WorkoutDay } from "@/components/plans/workout-plan";
 import { useApiData } from "@/hooks/use-api-data";
@@ -14,6 +16,8 @@ export default function ActivePlanDetailScreen() {
   const state = useApiData(userApi.activePlan, id);
   const plan = state.data?.planId === Number(id) ? state.data : null;
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const action = useAction();
   const expandedDay = selectedDay ?? plan?.days[0]?.dayId;
   const emptyMessage = state.data
     ? "Lịch tập không tồn tại hoặc không còn là lịch đang hoạt động của bạn."
@@ -61,7 +65,28 @@ export default function ActivePlanDetailScreen() {
               />
             ))}
             {!plan.days.length && <Text style={styles.dayDetails}>Lịch tập chưa có ngày tập</Text>}
-            <View style={[styles.actionRow, { marginTop: 18 }]}>
+            {plan.isTemplate === false && (
+              <View style={[styles.actionRow, { marginTop: 18, marginBottom: 0 }]}>
+                <Pressable
+                  style={[styles.actionButton, { borderWidth: 1, borderColor: "#2C5923" }]}
+                  onPress={() =>
+                    router.push({ pathname: "/plans/create", params: { editPlanId: plan.planId } })
+                  }
+                >
+                  <Text style={[styles.actionText, { color: colors.green }]}>✎ Sửa lịch này</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.actionButton, { backgroundColor: "#341C1E" }]}
+                  onPress={() => {
+                    action.setError(null);
+                    setConfirmDelete(true);
+                  }}
+                >
+                  <Text style={[styles.actionText, { color: "#FF9C9C" }]}>Xóa lịch cá nhân</Text>
+                </Pressable>
+              </View>
+            )}
+            <View style={[styles.actionRow, { marginTop: 14 }]}>
               <Pressable style={styles.actionButton} onPress={() => router.push("/plans/create")}>
                 <Text style={styles.actionPlus}>＋</Text>
                 <Text style={styles.actionText}>Tạo lịch mới</Text>
@@ -74,6 +99,24 @@ export default function ActivePlanDetailScreen() {
           </>
         )}
       </ScrollView>
+      <Confirm
+        visible={confirmDelete}
+        title="Xóa lịch tập cá nhân?"
+        message={`Bạn có chắc muốn xóa lịch "${plan?.title || ""}"? Lịch sử các buổi tập đã hoàn thành vẫn được giữ nguyên.`}
+        confirmLabel="Xóa lịch tập"
+        busy={action.busy}
+        error={action.error}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() =>
+          action.run(async () => {
+            if (!plan) return;
+            await userApi.deleteCustomPlan(plan.planId);
+            setConfirmDelete(false);
+            showToast("Đã xóa lịch tập cá nhân.", "success");
+            router.replace("/plans");
+          })
+        }
+      />
     </SafeAreaView>
   );
 }

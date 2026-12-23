@@ -76,8 +76,11 @@ export default function NutritionReviewScreen() {
     return "POST_WORKOUT";
   }, []);
 
-  const [mealType, setMealType] = useState<typeof MEAL_TYPES[number]["id"]>(defaultMealType);
-  const [note, setNote] = useState("");
+  const [mealType, setMealType] = useState<typeof MEAL_TYPES[number]["id"]>(
+    scanStore.initialMealType || defaultMealType
+  );
+  const [note, setNote] = useState(scanStore.initialNote || "");
+  const editingMealLogId = scanStore.editingMealLogId;
   const [isSaving, setIsSaving] = useState(false);
   const [hasSaved, setHasSaved] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
@@ -217,6 +220,16 @@ export default function NutritionReviewScreen() {
         })),
       };
 
+      if (editingMealLogId) {
+        await nutritionApi.updateMeal(editingMealLogId, payload);
+        clearNutritionScanResult();
+        setHasSaved(true);
+        setIsSaving(false);
+        showToast(`Đã cập nhật bữa ăn (${liveTotals.totalKcal} kcal)!`, "success");
+        router.replace("/nutrition" as any);
+        return;
+      }
+
       await nutritionApi.logMeal(payload, rawImageUri || undefined);
       clearNutritionScanResult();
       setHasSaved(true);
@@ -261,7 +274,9 @@ export default function NutritionReviewScreen() {
           <TouchableOpacity style={styles.navBtn} onPress={() => router.back()}>
             <Text style={styles.navBtnText}>{rawImageUri ? "← Chụp lại" : "← Quay lại"}</Text>
           </TouchableOpacity>
-          <Text style={styles.navTitle}>Hiệu chỉnh khẩu phần</Text>
+          <Text style={styles.navTitle}>
+            {editingMealLogId ? "Sửa bữa ăn" : "Hiệu chỉnh khẩu phần"}
+          </Text>
           <View style={{ width: 60 }} />
         </View>
 
@@ -469,7 +484,11 @@ export default function NutritionReviewScreen() {
             <ActivityIndicator color="#0D1508" />
           ) : (
             <Text style={styles.saveButtonText}>
-              {hasSaved ? "✓ Đã lưu vào nhật ký" : `✓ Chốt & Lưu bữa ăn (${liveTotals.totalKcal} kcal)`}
+              {hasSaved
+                ? "✓ Đã lưu vào nhật ký"
+                : editingMealLogId
+                  ? `✓ Cập nhật bữa ăn (${liveTotals.totalKcal} kcal)`
+                  : `✓ Chốt & Lưu bữa ăn (${liveTotals.totalKcal} kcal)`}
             </Text>
           )}
         </TouchableOpacity>
